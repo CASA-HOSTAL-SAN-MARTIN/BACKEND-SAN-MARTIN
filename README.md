@@ -156,6 +156,7 @@ mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/008_enf
 mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/009_create_auth.sql
 mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/010_link_applicants_and_password_setup.sql
 mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/011_add_solicitud_radicado.sql
+mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/012_create_check_in_inventario.sql
 ```
 
 El script `011_add_solicitud_radicado.sql` asigna un radicado público a las solicitudes existentes y agrega un índice único. Ejecútalo una sola vez en bases que ya tienen aplicados los scripts anteriores.
@@ -167,6 +168,8 @@ Los scripts iniciales `001` a `010` pueden ejecutarse nuevamente sin duplicar la
 La API de camas permite consultar todas las camas, filtrar por estado con `GET /api/camas?estado=disponible`, consultar una cama con `GET /api/camas/:id` y actualizar su estado con `PATCH /api/camas/:id/estado` enviando, por ejemplo, `{ "estado": "ocupado" }`. Los estados válidos son `disponible`, `ocupado` y `bloqueado`.
 
 La API `POST /api/asignaciones` recibe `estudianteId` y `camaId`, valida y bloquea la cama dentro de una transacción, registra la asignación activa y la marca como ocupada. `GET /api/asignaciones/:id` consulta una asignación. El script `008_enforce_single_active_assignment.sql` añade la restricción de una sola asignación activa por cama; ejecútalo después del script de camas.
+
+La API de check-in e inventario inicial (`012_create_check_in_inventario.sql`) expone `POST /api/check-in` para registrar el ingreso con estudiante, habitación, fecha de ingreso y elementos con su estado inicial, `GET /api/check-in/:id` para consultar el registro completo y `POST /api/check-in/:id/evidencias` para adjuntar fotografías (archivos `multipart/form-data` o URLs externas).
 
 ### Autenticación y acceso por roles
 
