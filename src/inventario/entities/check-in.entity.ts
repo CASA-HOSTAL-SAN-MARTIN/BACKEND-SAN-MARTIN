@@ -1,0 +1,56 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+import { ElementoInventario } from './elemento-inventario.entity';
+import { EvidenciaCheckIn } from './evidencia-check-in.entity';
+
+@Entity('check_ins')
+@Index(['estudianteId'])
+@Index(['habitacionId'])
+@Index(['fechaIngreso'])
+export class CheckIn {
+  @ApiProperty({ example: '9e2d8a4b-6f4a-4e2c-9a1e-1d2b3c4d5e6f' })
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
+  @ApiProperty({ example: 'b6f2e7fb-1d9a-4d7d-9bc5-1a15e72f21cb' })
+  @Column({ name: 'estudiante_id', type: 'varchar', length: 36 })
+  estudianteId!: string;
+
+  @ApiProperty({ example: 'hab-101' })
+  @Column({ name: 'habitacion_id', type: 'varchar', length: 36 })
+  habitacionId!: string;
+
+  @ApiProperty({ example: '2026-11-29T10:00:00.000Z' })
+  @Column({ name: 'fecha_ingreso', type: 'datetime', precision: 6 })
+  fechaIngreso!: Date;
+
+  @ApiPropertyOptional({ example: 'Habitación entregada limpia y con llave principal', nullable: true })
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  observaciones!: string | null;
+
+  @ApiProperty({ type: () => ElementoInventario, isArray: true })
+  @OneToMany(() => ElementoInventario, (elemento) => elemento.checkIn, {
+    cascade: ['insert', 'update'],
+  })
+  elementos!: ElementoInventario[];
+
+  @ApiProperty({ type: () => EvidenciaCheckIn, isArray: true })
+  @OneToMany(() => EvidenciaCheckIn, (evidencia) => evidencia.checkIn)
+  evidencias!: EvidenciaCheckIn[];
+
+  @ApiProperty()
+  @CreateDateColumn({ name: 'created_at', type: 'datetime', precision: 6 })
+  createdAt!: Date;
+
+  @ApiProperty()
+  @UpdateDateColumn({ name: 'updated_at', type: 'datetime', precision: 6 })
+  updatedAt!: Date;
+}
