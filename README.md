@@ -171,6 +171,8 @@ La API `POST /api/asignaciones` recibe `estudianteId` y `camaId`, valida y bloqu
 
 La API de check-in e inventario inicial (`012_create_check_in_inventario.sql`) expone `POST /api/check-in` para registrar el ingreso con estudiante, habitación, fecha de ingreso y elementos con su estado inicial, `GET /api/check-in/:id` para consultar el registro completo y `POST /api/check-in/:id/evidencias` para adjuntar fotografías (archivos `multipart/form-data` o URLs externas).
 
+La API de consulta de estado de pagos y saldos de residentes expone `GET /api/residentes/:id/estado-cuenta`, `GET /api/residentes/:id/saldos` y `GET /api/residentes/:id/estado-pagos` (con filtros opcionales `fechaCorte` y `diaVencimiento`), calculando obligaciones netas por periodo a partir de contratos y becas, pagos aplicados, saldos pendientes o a favor y posibles situaciones de mora.
+
 ### Autenticación y acceso por roles
 
 Los scripts `009_create_auth.sql` y `010_link_applicants_and_password_setup.sql` crean las cuentas, roles, vínculos a solicitudes y credenciales de un solo uso. Para iniciar sesión se envía `POST /api/auth/login` con `{ "identificador": "documento-o-correo", "contrasena": "..." }`; la respuesta incluye `accessToken` de tipo Bearer y los roles asociados. `GET /api/auth/me` devuelve la identidad y los roles actuales. `POST /api/auth/logout` invalida todos los tokens activos de esa cuenta incrementando su versión. Los tokens también expiran según `JWT_EXPIRES_IN`, y la cuenta y sus roles se vuelven a validar en cada solicitud protegida.
