@@ -159,6 +159,14 @@ mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/011_add
 mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/012_create_check_in_inventario.sql
 ```
 
+Después de aplicar los esquemas de camas, asignaciones, contratos, pagos y usuarios, ejecuta `database/schema/017_create_auditoria_and_integrity.sql` para crear el historial y activar las restricciones de integridad:
+
+```bash
+mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/017_create_auditoria_and_integrity.sql
+```
+
+El script muestra primero posibles duplicados que deben resolverse antes de que MySQL pueda crear los índices únicos.
+
 El script `011_add_solicitud_radicado.sql` asigna un radicado público a las solicitudes existentes y agrega un índice único. Ejecútalo una sola vez en bases que ya tienen aplicados los scripts anteriores.
 
 Al enviar una solicitud, la persona recibe un radicado con formato `SM-AAAA-XXXXXXXXXX` por correo. Puede consultar el estado con `POST /api/solicitudes/consultar-estado`, enviando radicado y correo; la respuesta contiene solo radicado, estado y fecha. Al aprobar la solicitud, el sistema envía el enlace de un solo uso para activar el acceso. Una cuenta ligada a una solicitud pendiente no puede configurar contraseña ni iniciar sesión.
@@ -210,6 +218,8 @@ Ejemplo de alta (enviar el token del administrador en `Authorization: Bearer <to
 - Validación de datos de entrada.
 - Auditoría de operaciones de creación, modificación y eliminación.
 - Copias de seguridad periódicas de la base de datos.
+
+El procedimiento de respaldo diario con el Programador de tareas de Windows y la prueba de restauración están descritos en [database/backup/PROCEDIMIENTO.md](./database/backup/PROCEDIMIENTO.md).
 
 ## 🤝 Flujo de trabajo del equipo
 
