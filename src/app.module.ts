@@ -14,6 +14,7 @@ import { IncidentesModule } from './incidentes/incidentes.module';
 import { InventarioModule } from './inventario/inventario.module';
 import { MantenimientoModule } from './mantenimiento/mantenimiento.module';
 import { PagosModule } from './pagos/pagos.module';
+import { ReportesDanosModule } from './reportes-danos/reportes-danos.module';
 import { ResidentesModule } from './residentes/residentes.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
 import { VisitasModule } from './visitas/visitas.module';
@@ -48,6 +49,7 @@ import { CamasModule } from './camas/camas.module';
     PagosModule,
     InventarioModule,
     MantenimientoModule,
+    ReportesDanosModule,
     IncidentesModule,
     VisitasModule,
     SolicitudesModule,
