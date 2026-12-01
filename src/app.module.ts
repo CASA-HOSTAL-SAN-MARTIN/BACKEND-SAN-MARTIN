@@ -7,6 +7,7 @@ import { AspirantesModule } from './aspirantes/aspirantes.module';
 import { AuditoriaModule } from './auditoria/auditoria.module';
 import { AuthModule } from './auth/auth.module';
 import { AlojamientoModule } from './alojamiento/alojamiento.module';
+import { BecasModule } from './becas/becas.module';
 import { CommonModule } from './common/common.module';
 import { ContratosModule } from './contratos/contratos.module';
 import { IncidentesModule } from './incidentes/incidentes.module';
@@ -42,6 +43,7 @@ import { CamasModule } from './camas/camas.module';
     AspirantesModule,
     ResidentesModule,
     AlojamientoModule,
+    BecasModule,
     ContratosModule,
     PagosModule,
     InventarioModule,
