@@ -11,6 +11,7 @@ import { BecasModule } from './becas/becas.module';
 import { CommonModule } from './common/common.module';
 import { ContratosModule } from './contratos/contratos.module';
 import { IncidentesModule } from './incidentes/incidentes.module';
+import { InformesModule } from './informes/informes.module';
 import { InventarioModule } from './inventario/inventario.module';
 import { MantenimientoModule } from './mantenimiento/mantenimiento.module';
 import { PagosModule } from './pagos/pagos.module';
@@ -51,6 +52,7 @@ import { CamasModule } from './camas/camas.module';
     MantenimientoModule,
     ReportesDanosModule,
     IncidentesModule,
+    InformesModule,
     VisitasModule,
     SolicitudesModule,
     ListaEsperaModule,
