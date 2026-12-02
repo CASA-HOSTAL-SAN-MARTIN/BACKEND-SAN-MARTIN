@@ -18,6 +18,13 @@ export class AspirantesService {
     return this.toResponse(await this.aspirantesRepository.save(aspirante));
   }
 
+  async findAll(): Promise<AspiranteResponseDto[]> {
+    const aspirantes = await this.aspirantesRepository.find({
+      order: { nombreCompleto: 'ASC' },
+    });
+    return aspirantes.map((aspirante) => this.toResponse(aspirante));
+  }
+
   async findOne(id: string): Promise<AspiranteResponseDto> {
     return this.toResponse(await this.findEntity(id));
   }

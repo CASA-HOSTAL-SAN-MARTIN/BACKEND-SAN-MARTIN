@@ -16,8 +16,11 @@ import { JwtAuthGuard } from '../../src/auth/guards/jwt-auth.guard';
 import { Role } from '../../src/common/enums/roles.enum';
 import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter';
 import { CheckIn } from '../../src/inventario/entities/check-in.entity';
+import { CheckOut } from '../../src/inventario/entities/check-out.entity';
+import { ElementoCheckOut } from '../../src/inventario/entities/elemento-check-out.entity';
 import { ElementoInventario } from '../../src/inventario/entities/elemento-inventario.entity';
 import { EvidenciaCheckIn } from '../../src/inventario/entities/evidencia-check-in.entity';
+import { EvidenciaCheckOut } from '../../src/inventario/entities/evidencia-check-out.entity';
 import { InventarioModule } from '../../src/inventario/inventario.module';
 
 class InMemoryCheckInStore {
@@ -148,6 +151,12 @@ describe('Check-in e Inventario API (Integration)', () => {
       .useValue({})
       .overrideProvider(getRepositoryToken(EvidenciaCheckIn))
       .useValue(store.evidenciaRepository)
+      .overrideProvider(getRepositoryToken(CheckOut))
+      .useValue({})
+      .overrideProvider(getRepositoryToken(ElementoCheckOut))
+      .useValue({})
+      .overrideProvider(getRepositoryToken(EvidenciaCheckOut))
+      .useValue({})
       .compile();
 
     app = moduleRef.createNestApplication();

@@ -22,6 +22,7 @@ import { SolicitudesModule } from './solicitudes/solicitudes.module';
 import { ListaEsperaModule } from './lista-espera/lista-espera.module';
 import { AsignacionesModule } from './asignaciones/asignaciones.module';
 import { CamasModule } from './camas/camas.module';
+import { InformesModule } from './informes/informes.module';
 
 @Module({
   imports: [
@@ -56,6 +57,8 @@ import { CamasModule } from './camas/camas.module';
     ListaEsperaModule,
     AsignacionesModule,
     CamasModule,
+    BecasModule,
+    InformesModule,
     AuditoriaModule,
     CommonModule,
     AppHealthModule,

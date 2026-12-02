@@ -21,6 +21,10 @@ export class ElementoInventario {
   @Column({ name: 'check_in_id', type: 'varchar', length: 36 })
   checkInId!: string;
 
+  @ApiPropertyOptional({ example: 'Habitación', nullable: true })
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  ambiente?: string | null;
+
   @ApiProperty({ example: 'Cama sencilla' })
   @Column({ type: 'varchar', length: 120 })
   nombre!: string;

@@ -1,44 +1,115 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
+  IsDateString,
   IsNotEmpty,
   IsNumber,
+  IsOptional,
   IsString,
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 
+const hasExtendedData = (dto: CreateBecaDto): boolean =>
+  Boolean(
+    dto.estudianteNombre?.trim()
+    && dto.numeroDocumento?.trim()
+    && dto.entidadOtorgante?.trim()
+    && dto.fechaInicio,
+  );
+
+const hasLegacyData = (dto: CreateBecaDto): boolean =>
+  Boolean(dto.residenteId?.trim() && dto.entidadFinanciadora?.trim());
+
 export class CreateBecaDto {
-  @ApiProperty({
-    description: 'Identificador del residente beneficiario',
-    example: 'b6f2e7fb-1d9a-4d7d-9bc5-1a15e72f21cb',
-    maxLength: 36,
-  })
+  @ApiPropertyOptional({ maxLength: 180, description: 'Requerido si no se envían los datos de residente y entidad financiadora.' })
+  @ValidateIf((dto: CreateBecaDto) => !hasLegacyData(dto))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(180)
+  estudianteNombre?: string;
+
+  @ApiPropertyOptional({ maxLength: 30, description: 'Requerido si no se envían los datos de residente y entidad financiadora.' })
+  @ValidateIf((dto: CreateBecaDto) => !hasLegacyData(dto))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  numeroDocumento?: string;
+
+  @ApiPropertyOptional({ maxLength: 36 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(36)
+  estudianteId?: string;
+
+  @ApiPropertyOptional({ maxLength: 36, description: 'Requerido junto con la entidad financiadora para el contrato anterior.' })
+  @ValidateIf((dto: CreateBecaDto) => !hasExtendedData(dto))
   @IsString()
   @IsNotEmpty()
   @MaxLength(36)
-  residenteId!: string;
+  residenteId?: string;
 
-  @ApiProperty({ example: 'Beca de alojamiento', maxLength: 100 })
+  @ApiPropertyOptional({ maxLength: 180 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  programaAcademico?: string;
+
+  @ApiPropertyOptional({ maxLength: 180 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  universidad?: string;
+
+  @ApiPropertyOptional({ maxLength: 180, description: 'Requerido si no se envían los datos del residente.' })
+  @ValidateIf((dto: CreateBecaDto) => !hasLegacyData(dto))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(180)
+  entidadOtorgante?: string;
+
+  @ApiPropertyOptional({ maxLength: 150, description: 'Requerido junto con el identificador de residente para el contrato anterior.' })
+  @ValidateIf((dto: CreateBecaDto) => !hasExtendedData(dto))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(150)
+  entidadFinanciadora?: string;
+
+  @ApiProperty({ description: 'Tipo de beca o concepto de alojamiento financiado.' })
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
   tipoBeca!: string;
 
-  @ApiProperty({
-    type: Number,
-    example: 350000.5,
-    minimum: 0,
-    maximum: 9999999999.99,
-  })
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  porcentajeCobertura?: number;
+
+  @ApiProperty({ type: Number, minimum: 0, maximum: 9999999999.99 })
+  @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(9999999999.99)
   montoMensual!: number;
 
-  @ApiProperty({ example: 'Universidad del Otún', maxLength: 150 })
+  @ApiPropertyOptional({ description: 'Requerida junto con los datos del estudiante.' })
+  @ValidateIf((dto: CreateBecaDto) => !hasLegacyData(dto))
+  @IsDateString()
+  fechaInicio?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  fechaFin?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  @MaxLength(150)
-  entidadFinanciadora!: string;
+  observaciones?: string;
 }

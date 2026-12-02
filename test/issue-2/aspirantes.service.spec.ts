@@ -9,7 +9,7 @@ import { AspirantesService } from '../../src/aspirantes/aspirantes.service';
 describe('AspirantesService', () => {
   let service: AspirantesService;
   let repository: jest.Mocked<
-    Pick<Repository<Aspirante>, 'create' | 'findOne' | 'save'>
+    Pick<Repository<Aspirante>, 'create' | 'find' | 'findOne' | 'save'>
   >;
 
   const dto: CreateAspiranteDto = {
@@ -32,6 +32,7 @@ describe('AspirantesService', () => {
   beforeEach(() => {
     repository = {
       create: jest.fn(),
+      find: jest.fn(),
       findOne: jest.fn(),
       save: jest.fn(),
     };
@@ -59,6 +60,18 @@ describe('AspirantesService', () => {
     await expect(service.findOne(aspirante.id)).resolves.toMatchObject({
       edad: 18,
       esMenorDeEdad: false,
+    });
+  });
+
+  it('returns all aspirantes ordered by name with the age flag calculated', async () => {
+    const aspirante = createAspirante();
+    repository.find.mockResolvedValue([aspirante]);
+
+    await expect(service.findAll()).resolves.toMatchObject([
+      { id: aspirante.id, nombreCompleto: aspirante.nombreCompleto, esMenorDeEdad: true },
+    ]);
+    expect(repository.find).toHaveBeenCalledWith({
+      order: { nombreCompleto: 'ASC' },
     });
   });
 

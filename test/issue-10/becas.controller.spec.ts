@@ -61,7 +61,10 @@ describe('BecasController', () => {
       id: 'beca-1',
     });
     expect(service.create).toHaveBeenCalledWith(dto);
-    expect(service.findAll).toHaveBeenCalled();
+    expect(service.findAll).toHaveBeenCalledWith({
+      estado: undefined,
+      numeroDocumento: undefined,
+    });
     expect(service.findOne).toHaveBeenCalledWith('beca-1');
     expect(service.update).toHaveBeenCalledWith('beca-1', update);
   });
@@ -87,13 +90,16 @@ describe('BecasController', () => {
     ]);
     expect(Reflect.getMetadata(ROLES_KEY, BecasController)).toEqual([
       Role.ADMIN_SISTEMA,
+      Role.ADMIN_FUNDACION,
+      Role.CONTABILIDAD,
       Role.COORDINACION_BIENESTAR,
     ]);
 
     const guard = new RolesGuard(new Reflector());
     expect(guard.canActivate(createContext([Role.ADMIN_SISTEMA]))).toBe(true);
-    expect(() =>
-      guard.canActivate(createContext([Role.ADMIN_FUNDACION])),
-    ).toThrow(ForbiddenException);
+    expect(guard.canActivate(createContext([Role.ADMIN_FUNDACION]))).toBe(true);
+    expect(() => guard.canActivate(createContext([Role.PORTERIA]))).toThrow(
+      ForbiddenException,
+    );
   });
 });

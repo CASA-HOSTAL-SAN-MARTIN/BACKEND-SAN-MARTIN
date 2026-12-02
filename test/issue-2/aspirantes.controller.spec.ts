@@ -17,6 +17,10 @@ describe('AspirantesController', () => {
     expect(Reflect.getMetadata(METHOD_METADATA, prototype.create)).toBe(
       RequestMethod.POST,
     );
+    expect(Reflect.getMetadata(PATH_METADATA, prototype.findAll)).toBe('/');
+    expect(Reflect.getMetadata(METHOD_METADATA, prototype.findAll)).toBe(
+      RequestMethod.GET,
+    );
     expect(Reflect.getMetadata(PATH_METADATA, prototype.findOne)).toBe(':id');
     expect(Reflect.getMetadata(METHOD_METADATA, prototype.findOne)).toBe(
       RequestMethod.GET,
@@ -39,6 +43,7 @@ describe('AspirantesController', () => {
     };
     const service = {
       create: jest.fn().mockResolvedValue(response),
+      findAll: jest.fn().mockResolvedValue([response]),
       findOne: jest.fn().mockResolvedValue(response),
       update: jest.fn().mockResolvedValue(response),
     } as unknown as AspirantesService;
@@ -53,11 +58,13 @@ describe('AspirantesController', () => {
     const updateDto: UpdateAspiranteDto = { ...createDto, edad: 18 };
 
     await expect(controller.create(createDto)).resolves.toEqual(response);
+    await expect(controller.findAll()).resolves.toEqual([response]);
     await expect(controller.findOne(response.id)).resolves.toEqual(response);
     await expect(controller.update(response.id, updateDto)).resolves.toEqual(
       response,
     );
     expect(service.create).toHaveBeenCalledWith(createDto);
+    expect(service.findAll).toHaveBeenCalled();
     expect(service.findOne).toHaveBeenCalledWith(response.id);
     expect(service.update).toHaveBeenCalledWith(response.id, updateDto);
   });

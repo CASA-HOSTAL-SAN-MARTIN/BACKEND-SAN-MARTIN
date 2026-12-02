@@ -3,15 +3,30 @@ import { IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'cl
 import { TrimString } from './trim-string.transform';
 
 export class CreateElementoInventarioDto {
-  @ApiProperty({
+  @ApiPropertyOptional({ description: 'Nombre del ambiente', example: 'Habitación' })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(120)
+  ambiente?: string;
+
+  @ApiPropertyOptional({ description: 'Nombre del elemento (contrato CheckInPage)', example: 'Cama' })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(120)
+  elemento?: string;
+
+  @ApiPropertyOptional({
     description: 'Nombre o descripción del elemento de la habitación',
     example: 'Cama sencilla',
   })
+  @IsOptional()
   @TrimString()
   @IsString()
   @IsNotEmpty()
   @MaxLength(120)
-  nombre!: string;
+  nombre?: string;
 
   @ApiProperty({
     description: 'Estado inicial del elemento al momento del check-in (ej. bueno, regular, malo)',
@@ -44,4 +59,11 @@ export class CreateElementoInventarioDto {
   @IsString()
   @MaxLength(500)
   observaciones?: string;
+
+  @ApiPropertyOptional({ description: 'Observación del elemento (contrato CheckInPage)' })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(500)
+  observacion?: string;
 }

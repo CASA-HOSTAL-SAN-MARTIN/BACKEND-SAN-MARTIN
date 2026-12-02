@@ -6,6 +6,7 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -26,7 +27,12 @@ import { BecasService } from './becas.service';
 @ApiTags('Becas')
 @Controller('api/becas')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.ADMIN_SISTEMA, Role.COORDINACION_BIENESTAR)
+@Roles(
+  Role.ADMIN_SISTEMA,
+  Role.ADMIN_FUNDACION,
+  Role.CONTABILIDAD,
+  Role.COORDINACION_BIENESTAR,
+)
 export class BecasController {
   constructor(private readonly becasService: BecasService) {}
 
@@ -40,8 +46,11 @@ export class BecasController {
   @Get()
   @ApiOperation({ summary: 'Consultar becas de alojamiento' })
   @ApiOkResponse({ type: Beca, isArray: true })
-  findAll(): Promise<Beca[]> {
-    return this.becasService.findAll();
+  findAll(
+    @Query('estado') estado?: string,
+    @Query('numeroDocumento') numeroDocumento?: string,
+  ): Promise<Beca[]> {
+    return this.becasService.findAll({ estado, numeroDocumento });
   }
 
   @Get(':id')

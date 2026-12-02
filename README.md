@@ -159,13 +159,22 @@ mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/011_add
 mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/012_create_check_in_inventario.sql
 ```
 
-Después de aplicar los esquemas de camas, asignaciones, contratos, pagos y usuarios, ejecuta `database/schema/017_create_auditoria_and_integrity.sql` para crear el historial y activar las restricciones de integridad:
+Después de aplicar los esquemas base hasta el 012, ejecuta los scripts 013 a 022 en este orden para crear los módulos integrados:
 
 ```bash
+mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/013_create_mantenimiento_reportes.sql
+mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/014_create_check_out_inventario.sql
+mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/015_create_becas.sql
+mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/016_create_reportes_danos.sql
 mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/017_create_auditoria_and_integrity.sql
+mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/018_create_mantenimiento.sql
+mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/019_extend_becas_management.sql
+mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/020_create_incidentes.sql
+mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/021_extend_check_in_frontend_contract.sql
+mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/022_extend_mantenimiento_damage_reports.sql
 ```
 
-El script muestra primero posibles duplicados que deben resolverse antes de que MySQL pueda crear los índices únicos.
+El script `017` muestra posibles duplicados que deben resolverse antes de crear índices únicos. El esquema `019` integra los campos de becas existentes con la gestión de giros e historial. Los scripts `021` y `022` modifican tablas existentes; no los vuelvas a ejecutar sobre una base que ya recibió esos cambios.
 
 El script `011_add_solicitud_radicado.sql` asigna un radicado público a las solicitudes existentes y agrega un índice único. Ejecútalo una sola vez en bases que ya tienen aplicados los scripts anteriores.
 

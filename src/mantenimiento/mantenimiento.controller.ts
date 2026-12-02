@@ -6,6 +6,8 @@ import { Roles } from '../auth/roles.decorator';
 import { Role } from '../common/enums/roles.enum';
 import { UpdateEstadoMantenimientoDto } from './dto/update-estado-mantenimiento.dto';
 import { ReporteMantenimiento } from './entities/reporte-mantenimiento.entity';
+import { TicketMantenimiento } from './entities/ticket-mantenimiento.entity';
+import { UpdateTicketMantenimientoDto } from './dto/update-ticket-mantenimiento.dto';
 import { MantenimientoService } from './mantenimiento.service';
 
 @ApiTags('Mantenimiento')
@@ -23,6 +25,13 @@ export class MantenimientoController {
     return this.mantenimientoService.findAll();
   }
 
+  @Get('tickets')
+  @ApiOperation({ summary: 'Consultar tickets de mantenimiento' })
+  @ApiOkResponse({ type: TicketMantenimiento, isArray: true })
+  findTickets(): Promise<TicketMantenimiento[]> {
+    return this.mantenimientoService.findTickets();
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Consultar un reporte de mantenimiento por identificador' })
   @ApiOkResponse({ type: ReporteMantenimiento })
@@ -38,5 +47,15 @@ export class MantenimientoController {
     @Body() dto: UpdateEstadoMantenimientoDto,
   ): Promise<ReporteMantenimiento> {
     return this.mantenimientoService.updateEstado(id, dto);
+  }
+
+  @Patch('tickets/:id')
+  @ApiOperation({ summary: 'Actualizar el estado de un ticket de mantenimiento' })
+  @ApiOkResponse({ type: TicketMantenimiento })
+  updateStatus(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateTicketMantenimientoDto,
+  ): Promise<TicketMantenimiento> {
+    return this.mantenimientoService.updateTicketStatus(id, dto);
   }
 }

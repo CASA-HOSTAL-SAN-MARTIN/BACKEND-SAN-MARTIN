@@ -44,6 +44,13 @@ export class CheckInController {
     return this.checkInService.create(createCheckInDto);
   }
 
+  @Get()
+  @ApiOperation({ summary: 'Listar registros de check-in con inventario inicial y evidencias' })
+  @ApiOkResponse({ type: CheckIn, isArray: true })
+  findAll(): Promise<CheckIn[]> {
+    return this.checkInService.findAll();
+  }
+
   @Get(':id')
   @ApiOperation({
     summary: 'Consultar un registro de check-in con su inventario inicial y evidencias',

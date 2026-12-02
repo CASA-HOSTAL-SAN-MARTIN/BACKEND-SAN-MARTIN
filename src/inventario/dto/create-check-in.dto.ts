@@ -24,15 +24,31 @@ export class CreateCheckInDto {
   @MaxLength(36)
   estudianteId!: string;
 
-  @ApiProperty({
-    description: 'Identificador de la habitación asignada',
+  @ApiPropertyOptional({
+    description: 'Identificador o número de la habitación asignada',
     example: 'hab-101',
   })
+  @IsOptional()
   @TrimString()
   @IsString()
   @IsNotEmpty()
   @MaxLength(36)
-  habitacionId!: string;
+  habitacionId?: string;
+
+  @ApiPropertyOptional({ description: 'Habitación tal como la envía CheckInPage', example: '101' })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(36)
+  habitacion?: string;
+
+  @ApiPropertyOptional({ description: 'Identificador opcional de cama' })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(36)
+  camaId?: string;
 
   @ApiProperty({
     description: 'Fecha de ingreso del estudiante (YYYY-MM-DD o ISO 8601)',
@@ -51,14 +67,47 @@ export class CreateCheckInDto {
   @MaxLength(500)
   observaciones?: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({ description: 'Observaciones generales (contrato CheckInPage)' })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(500)
+  observacionesGenerales?: string;
+
+  @ApiPropertyOptional({ description: 'Firma registrada por CheckInPage' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000000)
+  firma?: string;
+
+  @ApiPropertyOptional({ description: 'Responsable del registro' })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(100)
+  creadoPor?: string;
+
+  @ApiPropertyOptional({
     description: 'Listado de elementos de la habitación con su estado inicial',
     type: [CreateElementoInventarioDto],
     minItems: 1,
   })
+  @IsOptional()
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => CreateElementoInventarioDto)
   elementos!: CreateElementoInventarioDto[];
+
+  @ApiPropertyOptional({
+    description: 'Inventario inicial (contrato CheckInPage)',
+    type: [CreateElementoInventarioDto],
+    minItems: 1,
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CreateElementoInventarioDto)
+  items?: CreateElementoInventarioDto[];
 }

@@ -1,9 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { randomUUID } from 'node:crypto';
 import { Repository } from 'typeorm';
+import { UploadedEvidenceFile } from '../inventario/interfaces/uploaded-evidence-file.interface';
+import { CreateReporteDanoDto } from './dto/create-reporte-dano.dto';
 import { UpdateEstadoMantenimientoDto } from './dto/update-estado-mantenimiento.dto';
+import { UpdateTicketMantenimientoDto } from './dto/update-ticket-mantenimiento.dto';
 import { HistorialEstadoMantenimiento } from './entities/historial-estado-mantenimiento.entity';
 import { ReporteMantenimiento } from './entities/reporte-mantenimiento.entity';
+import { TicketMantenimiento } from './entities/ticket-mantenimiento.entity';
+import { ReporteDanoEvidenceStorageService } from './reporte-dano-evidence-storage.service';
 
 @Injectable()
 export class MantenimientoService {
@@ -12,6 +18,9 @@ export class MantenimientoService {
     private readonly reporteRepository: Repository<ReporteMantenimiento>,
     @InjectRepository(HistorialEstadoMantenimiento)
     private readonly historialRepository: Repository<HistorialEstadoMantenimiento>,
+    @InjectRepository(TicketMantenimiento)
+    private readonly ticketsRepository: Repository<TicketMantenimiento>,
+    private readonly evidenceStorage: ReporteDanoEvidenceStorageService,
   ) {}
 
   async findAll(): Promise<ReporteMantenimiento[]> {
@@ -55,5 +64,50 @@ export class MantenimientoService {
     await this.historialRepository.save(historial);
 
     return this.findOne(id);
+  }
+
+  findTickets(): Promise<TicketMantenimiento[]> {
+    return this.ticketsRepository.find({ order: { createdAt: 'DESC' } });
+  }
+
+  findReports(reportadoPorId?: string): Promise<TicketMantenimiento[]> {
+    return this.ticketsRepository.find({
+      where: reportadoPorId ? { reportadoPorId } : {},
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async createReport(
+    dto: CreateReporteDanoDto,
+    reportadoPorId: string,
+    file?: UploadedEvidenceFile,
+  ): Promise<TicketMantenimiento> {
+    if (!file && !dto.motivoSinEvidencia?.trim()) {
+      throw new BadRequestException('Adjunta una foto o explica por qué no puedes adjuntarla.');
+    }
+
+    const id = randomUUID();
+    const evidenciaUrl = file ? await this.evidenceStorage.store(id, file) : null;
+    const ticket = this.ticketsRepository.create({
+      id,
+      ubicacion: dto.habitacion.trim(),
+      descripcion: dto.descripcion.trim(),
+      prioridad: dto.prioridad,
+      estado: 'pendiente',
+      reportadoPorId,
+      motivoSinEvidencia: file ? null : dto.motivoSinEvidencia!.trim(),
+      evidenciaUrl,
+    });
+    return this.ticketsRepository.save(ticket);
+  }
+
+  async updateTicketStatus(
+    id: string,
+    dto: UpdateTicketMantenimientoDto,
+  ): Promise<TicketMantenimiento> {
+    const ticket = await this.ticketsRepository.findOne({ where: { id } });
+    if (!ticket) throw new NotFoundException(`No existe el ticket de mantenimiento ${id}`);
+    ticket.estado = dto.estado;
+    return this.ticketsRepository.save(ticket);
   }
 }

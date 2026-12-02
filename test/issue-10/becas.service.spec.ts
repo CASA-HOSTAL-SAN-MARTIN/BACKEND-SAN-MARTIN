@@ -1,8 +1,10 @@
 import { NotFoundException } from '@nestjs/common';
 import { Repository } from 'typeorm';
+import type { DeepPartial } from 'typeorm';
 import { CreateBecaDto } from '../../src/becas/dto/create-beca.dto';
 import { UpdateBecaDto } from '../../src/becas/dto/update-beca.dto';
 import { Beca } from '../../src/becas/entities/beca.entity';
+import { MovimientoBeca } from '../../src/becas/entities/movimiento-beca.entity';
 import { BecasService } from '../../src/becas/becas.service';
 
 describe('BecasService', () => {
@@ -10,6 +12,7 @@ describe('BecasService', () => {
   let repository: jest.Mocked<
     Pick<Repository<Beca>, 'create' | 'find' | 'findOne' | 'save'>
   >;
+  let movimientosRepository: Pick<Repository<MovimientoBeca>, 'create'>;
 
   const dto: CreateBecaDto = {
     residenteId: 'resident-1',
@@ -25,7 +28,13 @@ describe('BecasService', () => {
       findOne: jest.fn(),
       save: jest.fn(),
     };
-    service = new BecasService(repository as unknown as Repository<Beca>);
+    movimientosRepository = {
+      create: jest.fn((value: DeepPartial<MovimientoBeca>) => value as MovimientoBeca),
+    } as unknown as Pick<Repository<MovimientoBeca>, 'create'>;
+    service = new BecasService(
+      repository as unknown as Repository<Beca>,
+      movimientosRepository as unknown as Repository<MovimientoBeca>,
+    );
   });
 
   it('creates a scholarship using the supplied fields', async () => {
@@ -34,7 +43,15 @@ describe('BecasService', () => {
     repository.save.mockResolvedValue(beca);
 
     await expect(service.create(dto)).resolves.toEqual(beca);
-    expect(repository.create).toHaveBeenCalledWith(dto);
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        residenteId: dto.residenteId,
+        estudianteId: dto.residenteId,
+        entidadFinanciadora: dto.entidadFinanciadora,
+        entidadOtorgante: dto.entidadFinanciadora,
+        estado: 'pendiente',
+      }),
+    );
     expect(repository.save).toHaveBeenCalledWith(beca);
   });
 
@@ -44,7 +61,9 @@ describe('BecasService', () => {
 
     await expect(service.findAll()).resolves.toEqual(becas);
     expect(repository.find).toHaveBeenCalledWith({
-      order: { createdAt: 'DESC' },
+      where: {},
+      relations: { historial: true },
+      order: { createdAt: 'DESC', historial: { fecha: 'ASC' } },
     });
   });
 

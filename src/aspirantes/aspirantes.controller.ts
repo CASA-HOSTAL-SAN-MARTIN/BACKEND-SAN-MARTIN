@@ -37,6 +37,13 @@ export class AspirantesController {
     return this.aspirantesService.create(dto);
   }
 
+  @Get()
+  @ApiOperation({ summary: 'Consultar las fichas de aspirantes' })
+  @ApiOkResponse({ type: AspiranteResponseDto, isArray: true })
+  findAll(): Promise<AspiranteResponseDto[]> {
+    return this.aspirantesService.findAll();
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Consultar un aspirante por identificador' })
   @ApiOkResponse({ type: AspiranteResponseDto })

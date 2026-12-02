@@ -20,24 +20,57 @@ export class CheckInService {
   ) {}
 
   async create(createCheckInDto: CreateCheckInDto): Promise<CheckIn> {
-    const checkIn = this.checkInRepository.create({
+    const habitacionId = createCheckInDto.habitacionId ?? createCheckInDto.habitacion;
+    const elementos = createCheckInDto.elementos ?? createCheckInDto.items;
+    if (!habitacionId) {
+      throw new BadRequestException('Debe indicar habitacion o habitacionId');
+    }
+    if (!elementos?.length) {
+      throw new BadRequestException('Debe indicar elementos o items del inventario');
+    }
+    const normalizedElements = elementos.map((elemento) => ({
+      ...elemento,
+      nombre: elemento.elemento ?? elemento.nombre,
+    }));
+    if (normalizedElements.some((elemento) => !elemento.nombre?.trim() || !elemento.estado?.trim())) {
+      throw new BadRequestException('Cada elemento del inventario debe indicar nombre y estado');
+    }
+
+    const checkInData = {
       estudianteId: createCheckInDto.estudianteId,
-      habitacionId: createCheckInDto.habitacionId,
+      habitacionId,
       fechaIngreso: new Date(createCheckInDto.fechaIngreso),
-      observaciones: createCheckInDto.observaciones ?? null,
-      elementos: createCheckInDto.elementos.map(
+      observaciones: createCheckInDto.observacionesGenerales ?? createCheckInDto.observaciones ?? null,
+      elementos: normalizedElements.map(
         (elemento) =>
           ({
-            nombre: elemento.nombre,
+            ...(elemento.ambiente !== undefined ? { ambiente: elemento.ambiente } : {}),
+            nombre: elemento.nombre!,
             estado: elemento.estado,
             cantidad: elemento.cantidad ?? 1,
-            observaciones: elemento.observaciones ?? null,
+            observaciones: elemento.observacion ?? elemento.observaciones ?? null,
           }) as ElementoInventario,
       ),
       evidencias: [],
-    });
+      ...(createCheckInDto.camaId !== undefined ? { camaId: createCheckInDto.camaId } : {}),
+      ...(createCheckInDto.firma !== undefined ? { firma: createCheckInDto.firma } : {}),
+      ...(createCheckInDto.creadoPor !== undefined ? { creadoPor: createCheckInDto.creadoPor } : {}),
+    };
+    const checkIn = this.checkInRepository.create(checkInData);
 
-    return this.checkInRepository.save(checkIn);
+    return this.toFrontendContract(await this.checkInRepository.save(checkIn));
+  }
+
+  async findAll(): Promise<CheckIn[]> {
+    const records = await this.checkInRepository.find({
+      relations: { elementos: true, evidencias: true },
+      order: {
+        createdAt: 'DESC',
+        elementos: { createdAt: 'ASC' },
+        evidencias: { createdAt: 'ASC' },
+      },
+    });
+    return records.map((record) => this.toFrontendContract(record));
   }
 
   async findOne(id: string): Promise<CheckIn> {
@@ -57,7 +90,7 @@ export class CheckInService {
       throw new NotFoundException(`No existe un registro de check-in con el identificador ${id}`);
     }
 
-    return checkIn;
+    return this.toFrontendContract(checkIn);
   }
 
   async addEvidencias(
@@ -153,5 +186,19 @@ export class CheckInService {
     } catch {
       return null;
     }
+  }
+
+  private toFrontendContract(checkIn: CheckIn): CheckIn {
+    checkIn.habitacion = checkIn.habitacionId;
+    checkIn.observacionesGenerales = checkIn.observaciones;
+    checkIn.fechaRegistro = checkIn.createdAt;
+    checkIn.items = (checkIn.elementos ?? []).map((item) => ({
+      id: item.id,
+      ambiente: item.ambiente,
+      elemento: item.nombre,
+      estado: item.estado,
+      observacion: item.observaciones,
+    }));
+    return checkIn;
   }
 }
