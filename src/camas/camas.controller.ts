@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
 import {
+  ApiBearerAuth,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -16,6 +17,7 @@ import { Roles } from '../auth/roles.decorator';
 import { Role } from '../common/enums/roles.enum';
 
 @ApiTags('Camas')
+@ApiBearerAuth()
 @Controller('api/camas')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(

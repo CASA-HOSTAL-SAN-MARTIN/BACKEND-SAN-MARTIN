@@ -8,6 +8,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import {
+  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiNotFoundResponse,
@@ -29,6 +30,7 @@ interface AuthenticatedRequest extends Request {
 }
 
 @ApiTags("Asignaciones")
+@ApiBearerAuth()
 @Controller("api")
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(
