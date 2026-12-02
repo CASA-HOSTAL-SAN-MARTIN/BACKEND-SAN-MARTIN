@@ -1,5 +1,11 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Pago } from './entities/pago.entity';
 import { TipoPago } from './enums/tipo-pago.enum';
 import { PagosService } from './pagos.service';
@@ -9,6 +15,7 @@ import { Roles } from '../auth/roles.decorator';
 import { Role } from '../common/enums/roles.enum';
 
 @ApiTags('Residentes - Pagos')
+@ApiBearerAuth()
 @Controller('api/residentes')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN_SISTEMA, Role.ADMIN_FUNDACION, Role.CONTABILIDAD)

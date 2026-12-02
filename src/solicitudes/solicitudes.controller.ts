@@ -9,7 +9,13 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { CreateSolicitudDto } from './dto/create-solicitud.dto';
 import { Solicitud } from './entities/solicitud.entity';
 import { SolicitudesService } from './solicitudes.service';
@@ -47,6 +53,7 @@ export class SolicitudesController {
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN_SISTEMA, Role.COORDINACION_BIENESTAR)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Consultar las solicitudes registradas' })
   @ApiOkResponse({ type: Solicitud, isArray: true })
   findAll(): Promise<Solicitud[]> {
@@ -56,6 +63,7 @@ export class SolicitudesController {
   @Get('mia')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ASPIRANTE_RESIDENTE)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Consultar el estado de la solicitud propia del aspirante autenticado' })
   @ApiOkResponse({ type: Solicitud })
   findMine(@Req() request: AuthenticatedRequest): Promise<Solicitud> {
@@ -65,6 +73,7 @@ export class SolicitudesController {
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN_SISTEMA, Role.COORDINACION_BIENESTAR)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Consultar una solicitud por identificador' })
   @ApiOkResponse({ type: Solicitud })
   findOne(@Param('id', new ParseUUIDPipe()) id: string): Promise<Solicitud> {
@@ -74,6 +83,7 @@ export class SolicitudesController {
   @Patch(':id/estado')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN_SISTEMA, Role.COORDINACION_BIENESTAR)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Actualizar el estado de revisión de una solicitud' })
   @ApiOkResponse({ type: Solicitud })
   updateStatus(

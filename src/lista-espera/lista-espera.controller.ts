@@ -8,7 +8,13 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { CreateEntradaListaEsperaDto } from './dto/create-entrada-lista-espera.dto';
 import { UpdateEntradaListaEsperaDto } from './dto/update-entrada-lista-espera.dto';
 import { EntradaListaEspera } from './entities/entrada-lista-espera.entity';
@@ -19,6 +25,7 @@ import { Roles } from '../auth/roles.decorator';
 import { Role } from '../common/enums/roles.enum';
 
 @ApiTags('Lista de espera')
+@ApiBearerAuth()
 @Controller('api/lista-espera')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN_SISTEMA, Role.COORDINACION_BIENESTAR)
