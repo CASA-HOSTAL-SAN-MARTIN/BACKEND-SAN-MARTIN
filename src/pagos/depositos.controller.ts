@@ -9,6 +9,7 @@ import {
 } from "@nestjs/common";
 import { Request } from "express";
 import {
+  ApiBearerAuth,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -29,6 +30,7 @@ interface AuthenticatedRequest extends Request {
 }
 
 @ApiTags("Depósitos")
+@ApiBearerAuth()
 @Controller("api/depositos")
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN_SISTEMA, Role.ADMIN_FUNDACION, Role.CONTABILIDAD)

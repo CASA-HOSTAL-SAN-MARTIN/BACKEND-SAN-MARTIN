@@ -1,5 +1,10 @@
 import { Controller, Get, Query, UseGuards } from "@nestjs/common";
-import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
+import {
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from "@nestjs/swagger";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { Roles } from "../auth/roles.decorator";
@@ -9,6 +14,7 @@ import { AuditoriaQueryDto } from "./dto/auditoria-query.dto";
 import { AuditoriaService } from "./auditoria.service";
 
 @ApiTags("Auditoría")
+@ApiBearerAuth()
 @Controller("api/auditoria")
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN_SISTEMA)

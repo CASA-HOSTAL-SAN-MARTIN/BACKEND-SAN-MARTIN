@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBearerAuth,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -25,6 +26,7 @@ import { Beca } from './entities/beca.entity';
 import { BecasService } from './becas.service';
 
 @ApiTags('Becas')
+@ApiBearerAuth()
 @Controller('api/becas')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(
