@@ -13,8 +13,8 @@ export class AspiranteResponseDto {
   @ApiProperty()
   programa!: string;
 
-  @ApiProperty()
-  promedio!: number;
+  @ApiProperty({ nullable: true })
+  promedio!: number | null;
 
   @ApiProperty()
   edad!: number;

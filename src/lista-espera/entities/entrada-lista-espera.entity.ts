@@ -29,4 +29,12 @@ export class EntradaListaEspera {
 
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt!: Date;
+
+  aspirante?: {
+    nombreCompleto: string;
+    numDoc: string;
+    programa: string;
+    promedio: number | null;
+    edad: number;
+  };
 }

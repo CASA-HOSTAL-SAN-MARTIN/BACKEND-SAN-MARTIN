@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Repository } from 'typeorm';
+import { Aspirante } from '../../src/aspirantes/entities/aspirante.entity';
 import { CreateEntradaListaEsperaDto } from '../../src/lista-espera/dto/create-entrada-lista-espera.dto';
 import { EstadoListaEspera } from '../../src/lista-espera/enums/estado-lista-espera.enum';
 import { EntradaListaEspera } from '../../src/lista-espera/entities/entrada-lista-espera.entity';
@@ -10,6 +11,7 @@ describe('ListaEsperaService', () => {
   let repository: jest.Mocked<
     Pick<Repository<EntradaListaEspera>, 'create' | 'find' | 'findOne' | 'save'>
   >;
+  let aspirantesRepository: jest.Mocked<Pick<Repository<Aspirante>, 'findBy'>>;
 
   const aspiranteId = 'b6f2e7fb-1d9a-4d7d-9bc5-1a15e72f21cb';
   const createDto: CreateEntradaListaEsperaDto = { aspiranteId };
@@ -21,8 +23,10 @@ describe('ListaEsperaService', () => {
       findOne: jest.fn(),
       save: jest.fn(),
     };
+    aspirantesRepository = { findBy: jest.fn().mockResolvedValue([]) };
     service = new ListaEsperaService(
       repository as unknown as Repository<EntradaListaEspera>,
+      aspirantesRepository as unknown as Repository<Aspirante>,
     );
   });
 
@@ -34,6 +38,32 @@ describe('ListaEsperaService', () => {
     expect(repository.find).toHaveBeenCalledWith({
       order: { createdAt: 'ASC' },
     });
+  });
+
+  it('includes applicant details with each waitlist entry', async () => {
+    const entry = { id: 'entry-1', aspiranteId, estado: EstadoListaEspera.PENDIENTE } as EntradaListaEspera;
+    repository.find.mockResolvedValue([entry]);
+    aspirantesRepository.findBy.mockResolvedValue([{
+      id: aspiranteId,
+      nombreCompleto: 'María Gómez',
+      numDoc: 'CC-123456789',
+      programa: 'Ingeniería de Sistemas',
+      promedio: 4.2,
+      edad: 19,
+    } as Aspirante]);
+
+    await expect(service.findAll()).resolves.toEqual([
+      expect.objectContaining({
+        ...entry,
+        aspirante: {
+          nombreCompleto: 'María Gómez',
+          numDoc: 'CC-123456789',
+          programa: 'Ingeniería de Sistemas',
+          promedio: 4.2,
+          edad: 19,
+        },
+      }),
+    ]);
   });
 
   it('returns a specific entry by id', async () => {

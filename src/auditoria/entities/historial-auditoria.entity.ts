@@ -21,7 +21,10 @@ export class HistorialAuditoria {
   @ApiProperty()
   usuarioId!: string;
 
-  @Column({ type: "enum", enum: OperacionAuditoria })
+  @Column({
+    type: "enum",
+    enum: OperacionAuditoria,
+  })
   @ApiProperty({ enum: OperacionAuditoria })
   operacion!: OperacionAuditoria;
 

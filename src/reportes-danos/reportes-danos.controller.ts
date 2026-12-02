@@ -30,7 +30,7 @@ export class ReportesDanosController {
   constructor(private readonly reportesDanosService: ReportesDanosService) {}
 
   @Post()
-  @Roles(Role.ADMIN_SISTEMA, Role.MONITORA, Role.ASPIRANTE_RESIDENTE)
+  @Roles(Role.ADMIN_SISTEMA, Role.MONITORA)
   @ApiOperation({ summary: 'Registrar un reporte de daño o novedad' })
   @ApiCreatedResponse({ type: ReporteDano })
   create(
@@ -43,7 +43,6 @@ export class ReportesDanosController {
   @Roles(
     Role.ADMIN_SISTEMA,
     Role.MONITORA,
-    Role.ASPIRANTE_RESIDENTE,
     Role.TECNICO_MANTENIMIENTO,
     Role.ADMIN_FUNDACION,
     Role.COORDINACION_BIENESTAR,

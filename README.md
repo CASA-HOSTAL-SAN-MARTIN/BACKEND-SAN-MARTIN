@@ -159,7 +159,7 @@ mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/011_add
 mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/012_create_check_in_inventario.sql
 ```
 
-Después de aplicar los esquemas base hasta el 012, ejecuta los scripts 013 a 022 en este orden para crear los módulos integrados:
+Después de aplicar los esquemas base hasta el 012, ejecuta los scripts 013 a 025 en este orden para crear los módulos integrados:
 
 ```bash
 mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/013_create_mantenimiento_reportes.sql
@@ -172,9 +172,12 @@ mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/019_ext
 mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/020_create_incidentes.sql
 mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/021_extend_check_in_frontend_contract.sql
 mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/022_extend_mantenimiento_damage_reports.sql
+mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/023_normalize_legacy_aspirantes.sql
+mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/024_link_aspirantes_to_users.sql
+mysql -h localhost -P 3306 -u root -p casa_estudiantil < database/schema/025_soft_retire_applicants.sql
 ```
 
-El script `017` muestra posibles duplicados que deben resolverse antes de crear índices únicos. El esquema `019` integra los campos de becas existentes con la gestión de giros e historial. Los scripts `021` y `022` modifican tablas existentes; no los vuelvas a ejecutar sobre una base que ya recibió esos cambios.
+El script `017` muestra posibles duplicados que deben resolverse antes de crear índices únicos. El esquema `019` integra los campos de becas existentes con la gestión de giros e historial. Los scripts `021` y `022` modifican tablas existentes; no los vuelvas a ejecutar sobre una base que ya recibió esos cambios. El script `023` adapta de forma aditiva el esquema antiguo de aspirantes y conserva como no registrado cualquier promedio histórico que no exista. El script `024` vincula la ficha de aspirante con su cuenta y es necesario para habilitar el perfil personal y la lista de espera automática. El script `025` habilita las bajas lógicas de solicitudes y aspirantes, guardando el motivo y ampliando las operaciones de auditoría.
 
 El script `011_add_solicitud_radicado.sql` asigna un radicado público a las solicitudes existentes y agrega un índice único. Ejecútalo una sola vez en bases que ya tienen aplicados los scripts anteriores.
 
@@ -192,9 +195,11 @@ La API de check-in e inventario inicial (`012_create_check_in_inventario.sql`) e
 
 Los scripts `009_create_auth.sql` y `010_link_applicants_and_password_setup.sql` crean las cuentas, roles, vínculos a solicitudes y credenciales de un solo uso. Para iniciar sesión se envía `POST /api/auth/login` con `{ "identificador": "documento-o-correo", "contrasena": "..." }`; la respuesta incluye `accessToken` de tipo Bearer y los roles asociados. `GET /api/auth/me` devuelve la identidad y los roles actuales. `POST /api/auth/logout` invalida todos los tokens activos de esa cuenta incrementando su versión. Los tokens también expiran según `JWT_EXPIRES_IN`, y la cuenta y sus roles se vuelven a validar en cada solicitud protegida.
 
-El endpoint público para registrar solicitudes (`POST /api/solicitudes`) crea en una transacción la cuenta inactiva del aspirante y la vincula al radicado. Tras enviar un enlace válido por una hora, el aspirante establece su propia contraseña. El enlace se guarda en la base de datos solo como hash y se puede usar una vez. La persona autenticada consulta exclusivamente su solicitud con `GET /api/solicitudes/mia`. Personal con rol `ADMIN_SISTEMA` o `COORDINACION_BIENESTAR` puede listar solicitudes y cambiar su estado con `PATCH /api/solicitudes/:id/estado`; el flujo permite pasar de pendiente a revisión y de revisión a aprobada o rechazada.
+El endpoint público para registrar solicitudes (`POST /api/solicitudes`) crea en una transacción la cuenta inactiva del aspirante y la vincula al radicado. Al aprobar la solicitud, el sistema envía al correo registrado el usuario (el propio correo) y un enlace de un solo uso, válido por una hora, para que la persona cree su contraseña. No se envían contraseñas en texto plano; el enlace se guarda en la base de datos solo como hash y se puede usar una vez. La persona autenticada consulta exclusivamente su solicitud con `GET /api/solicitudes/mia`. Personal con rol `ADMIN_SISTEMA` o `COORDINACION_BIENESTAR` puede listar solicitudes y cambiar su estado con `PATCH /api/solicitudes/:id/estado`; el flujo permite pasar de pendiente a revisión y de revisión a aprobada o rechazada.
 
-Para enviar los enlaces, configura `FRONTEND_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_FROM` y, cuando el proveedor lo requiera, `SMTP_USER` y `SMTP_PASSWORD` en `.env`. También se pueden restablecer contraseñas mediante `POST /api/auth/password/recovery` y `POST /api/auth/password/setup`; la respuesta de recuperación no revela si existe una cuenta para ese correo o documento.
+Para enviar los enlaces, configura `FRONTEND_URL` con una dirección alcanzable por el aspirante, además de `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_FROM` y, cuando el proveedor lo requiera, `SMTP_USER` y `SMTP_PASSWORD` en `.env`. También se pueden restablecer contraseñas mediante `POST /api/auth/password/recovery` y `POST /api/auth/password/setup`; la respuesta de recuperación no revela si existe una cuenta para ese correo o documento.
+
+Administración y coordinación pueden dar de baja una solicitud aprobada con `POST /api/solicitudes/:id/baja` o una ficha con `POST /api/aspirantes/:id/baja`, enviando `{ "motivo": "..." }`. La operación es lógica y transaccional: conserva los registros, archiva la solicitud, retira la entrada de lista de espera, desactiva la cuenta y registra auditoría. Si la persona tiene una asignación de cama activa, la baja se rechaza hasta registrar su salida. Aplica el script `025_soft_retire_applicants.sql` antes de usar estos endpoints.
 
 Consultar solicitudes, gestionar aspirantes y lista de espera requiere `ADMIN_SISTEMA` o `COORDINACION_BIENESTAR`; contratos y pagos requieren `ADMIN_SISTEMA`, `ADMIN_FUNDACION` o `CONTABILIDAD`; asignaciones requieren `ADMIN_SISTEMA`, `COORDINACION_BIENESTAR`, `ADMIN_FUNDACION` o `MONITORA`. Consultar camas requiere autenticación; actualizar su estado está limitado a administración. Esta matriz es inicial porque la issue no contiene una matriz de permisos completa.
 

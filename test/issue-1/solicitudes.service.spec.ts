@@ -4,6 +4,7 @@ import { AuthService } from '../../src/auth/auth.service';
 import { Rol } from '../../src/auth/entities/rol.entity';
 import { Usuario } from '../../src/auth/entities/usuario.entity';
 import { Role } from '../../src/common/enums/roles.enum';
+import { AuditoriaService } from '../../src/auditoria/auditoria.service';
 import { CreateSolicitudDto } from '../../src/solicitudes/dto/create-solicitud.dto';
 import { UpdateSolicitudEstadoDto } from '../../src/solicitudes/dto/update-solicitud-estado.dto';
 import { EstadoSolicitud } from '../../src/solicitudes/enums/estado-solicitud.enum';
@@ -18,6 +19,7 @@ describe('SolicitudesService', () => {
   let rolesTx: jest.Mocked<Pick<Repository<Rol>, 'findOne'>>;
   let usuarioRepository: jest.Mocked<Pick<Repository<Usuario>, 'findOne'>>;
   let authService: jest.Mocked<Pick<AuthService, 'sendApplicationReceived' | 'sendApprovedApplicantSetup'>>;
+  let auditoriaService: jest.Mocked<Pick<AuditoriaService, 'registrar'>>;
 
   const dto: CreateSolicitudDto = {
     nombres: 'María',
@@ -65,10 +67,12 @@ describe('SolicitudesService', () => {
       sendApplicationReceived: jest.fn().mockResolvedValue(true),
       sendApprovedApplicantSetup: jest.fn().mockResolvedValue(true),
     };
+    auditoriaService = { registrar: jest.fn().mockResolvedValue(undefined) };
     service = new SolicitudesService(
       repository as unknown as Repository<Solicitud>,
       dataSource as unknown as DataSource,
       authService as unknown as AuthService,
+      auditoriaService as unknown as AuditoriaService,
     );
   });
 

@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
+import { Aspirante } from '../aspirantes/entities/aspirante.entity';
 import { CreateEntradaListaEsperaDto } from './dto/create-entrada-lista-espera.dto';
 import { UpdateEntradaListaEsperaDto } from './dto/update-entrada-lista-espera.dto';
 import { EntradaListaEspera } from './entities/entrada-lista-espera.entity';
@@ -10,11 +11,36 @@ export class ListaEsperaService {
   constructor(
     @InjectRepository(EntradaListaEspera)
     private readonly listaEsperaRepository: Repository<EntradaListaEspera>,
+    @InjectRepository(Aspirante)
+    private readonly aspirantesRepository: Repository<Aspirante>,
   ) {}
 
-  findAll(): Promise<EntradaListaEspera[]> {
-    return this.listaEsperaRepository.find({
+  async findAll(): Promise<EntradaListaEspera[]> {
+    const entries = await this.listaEsperaRepository.find({
       order: { createdAt: 'ASC' },
+    });
+    if (entries.length === 0) return entries;
+
+    const aspirantes = await this.aspirantesRepository.findBy({
+      id: In(entries.map(({ aspiranteId }) => aspiranteId)),
+    });
+    const aspirantesById = new Map(
+      aspirantes.map((aspirante) => [aspirante.id, aspirante]),
+    );
+
+    return entries.map((entry) => {
+      const aspirante = aspirantesById.get(entry.aspiranteId);
+      if (!aspirante) return entry;
+      return {
+        ...entry,
+        aspirante: {
+          nombreCompleto: aspirante.nombreCompleto,
+          numDoc: aspirante.numDoc,
+          programa: aspirante.programa,
+          promedio: aspirante.promedio,
+          edad: aspirante.edad,
+        },
+      };
     });
   }
 

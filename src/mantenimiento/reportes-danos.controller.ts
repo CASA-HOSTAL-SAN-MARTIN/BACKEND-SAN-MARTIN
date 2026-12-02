@@ -23,6 +23,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from '../common/enums/roles.enum';
+import { ApplicantOnboardingService } from '../aspirantes/applicant-onboarding.service';
 import { UploadedEvidenceFile } from '../inventario/interfaces/uploaded-evidence-file.interface';
 import { CreateReporteDanoDto } from './dto/create-reporte-dano.dto';
 import { TicketMantenimiento } from './entities/ticket-mantenimiento.entity';
@@ -38,13 +39,19 @@ interface AuthenticatedRequest extends Request {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ASPIRANTE_RESIDENTE, Role.MONITORA)
 export class ReportesDanosController {
-  constructor(private readonly mantenimientoService: MantenimientoService) {}
+  constructor(
+    private readonly mantenimientoService: MantenimientoService,
+    private readonly applicantOnboardingService: ApplicantOnboardingService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Listar reportes propios o todos los reportes para monitoras' })
   @ApiOkResponse({ type: TicketMantenimiento, isArray: true })
-  findAll(@Req() request: AuthenticatedRequest): Promise<TicketMantenimiento[]> {
+  async findAll(@Req() request: AuthenticatedRequest): Promise<TicketMantenimiento[]> {
     const isMonitor = request.user.roles.includes(Role.MONITORA);
+    if (!isMonitor) {
+      await this.applicantOnboardingService.requireAssignedRoom(request.user.id);
+    }
     return this.mantenimientoService.findReports(isMonitor ? undefined : request.user.id);
   }
 
@@ -53,13 +60,19 @@ export class ReportesDanosController {
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Crear un reporte de daño como ticket de mantenimiento' })
   @ApiCreatedResponse({ type: TicketMantenimiento })
-  create(
+  async create(
     @Req() request: AuthenticatedRequest,
     @Body() dto: CreateReporteDanoDto,
     @UploadedFile() file?: UploadedEvidenceFile,
   ): Promise<TicketMantenimiento> {
     if (file && !file.mimetype?.toLowerCase().startsWith('image/')) {
       throw new BadRequestException('La evidencia debe ser una imagen válida.');
+    }
+    if (request.user.roles.includes(Role.ASPIRANTE_RESIDENTE)) {
+      const roomNumber = await this.applicantOnboardingService.requireAssignedRoom(
+        request.user.id,
+      );
+      dto.habitacion = `Habitación ${roomNumber}`;
     }
     return this.mantenimientoService.createReport(dto, request.user.id, file);
   }

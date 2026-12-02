@@ -63,7 +63,6 @@ describe('ReportesDanosController', () => {
     const writeRoles = [
       Role.ADMIN_SISTEMA,
       Role.MONITORA,
-      Role.ASPIRANTE_RESIDENTE,
     ];
     const readRoles = [
       ...writeRoles,

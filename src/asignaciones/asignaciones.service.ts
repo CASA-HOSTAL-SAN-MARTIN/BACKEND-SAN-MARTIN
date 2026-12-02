@@ -9,9 +9,12 @@ import { CreateAsignacionCamaDto } from "./dto/create-asignacion-cama.dto";
 import { AsignacionCama } from "./entities/asignacion-cama.entity";
 import { Cama } from "../camas/entities/cama.entity";
 import { EstadoCama } from "../camas/enums/estado-cama.enum";
+import { EntradaListaEspera } from "../lista-espera/entities/entrada-lista-espera.entity";
+import { EstadoListaEspera } from "../lista-espera/enums/estado-lista-espera.enum";
 import { AuditoriaService } from "../auditoria/auditoria.service";
 import { OperacionAuditoria } from "../auditoria/enums/operacion-auditoria.enum";
 import { isMysqlDuplicateEntry } from "../common/database/is-mysql-duplicate-entry";
+import { Aspirante } from "../aspirantes/entities/aspirante.entity";
 
 @Injectable()
 export class AsignacionesService {
@@ -30,6 +33,13 @@ export class AsignacionesService {
       return await this.dataSource.transaction(async (manager) => {
         const camasRepository = manager.getRepository(Cama);
         const asignacionesRepository = manager.getRepository(AsignacionCama);
+        const aspirante = await manager.getRepository(Aspirante).findOne({
+          where: { id: createAsignacionDto.estudianteId },
+          lock: { mode: "pessimistic_write" },
+        });
+        if (aspirante && !aspirante.activo) {
+          throw new ConflictException("No se puede asignar una cama a un aspirante dado de baja");
+        }
         const cama = await camasRepository.findOne({
           where: { id: createAsignacionDto.camaId },
           lock: { mode: "pessimistic_write" },
@@ -78,6 +88,13 @@ export class AsignacionesService {
           await asignacionesRepository.save(asignacion);
         cama.estado = EstadoCama.OCUPADO;
         await camasRepository.save(cama);
+        const entradaListaEspera = await manager
+          .getRepository(EntradaListaEspera)
+          .findOne({ where: { aspiranteId: asignacionGuardada.estudianteId } });
+        if (entradaListaEspera) {
+          entradaListaEspera.estado = EstadoListaEspera.ASIGNADO;
+          await manager.getRepository(EntradaListaEspera).save(entradaListaEspera);
+        }
         await this.auditoriaService.registrar(manager, {
           usuarioId,
           operacion: OperacionAuditoria.CREAR,

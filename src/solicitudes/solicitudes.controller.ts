@@ -19,6 +19,7 @@ import { Roles } from '../auth/roles.decorator';
 import { Role } from '../common/enums/roles.enum';
 import { UpdateSolicitudEstadoDto } from './dto/update-solicitud-estado.dto';
 import { ConsultaEstadoSolicitudDto } from './dto/consulta-estado-solicitud.dto';
+import { RetireApplicantDto } from './dto/retire-applicant.dto';
 import { Request } from 'express';
 
 interface AuthenticatedRequest extends Request {
@@ -81,5 +82,18 @@ export class SolicitudesController {
     @Body() dto: UpdateSolicitudEstadoDto,
   ): Promise<Solicitud> {
     return this.solicitudesService.updateStatus(id, dto);
+  }
+
+  @Post(':id/baja')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN_SISTEMA, Role.COORDINACION_BIENESTAR)
+  @ApiOperation({ summary: 'Dar de baja una solicitud y desactivar su acceso' })
+  @ApiOkResponse({ type: Solicitud })
+  retire(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: RetireApplicantDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<Solicitud> {
+    return this.solicitudesService.retireSolicitud(id, dto, request.user.id);
   }
 }

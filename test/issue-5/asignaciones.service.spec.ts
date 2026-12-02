@@ -6,6 +6,9 @@ import { CreateAsignacionCamaDto } from "../../src/asignaciones/dto/create-asign
 import { AsignacionCama } from "../../src/asignaciones/entities/asignacion-cama.entity";
 import { AsignacionesService } from "../../src/asignaciones/asignaciones.service";
 import { AuditoriaService } from "../../src/auditoria/auditoria.service";
+import { EntradaListaEspera } from "../../src/lista-espera/entities/entrada-lista-espera.entity";
+import { EstadoListaEspera } from "../../src/lista-espera/enums/estado-lista-espera.enum";
+import { Aspirante } from "../../src/aspirantes/entities/aspirante.entity";
 
 describe("AsignacionesService transactions", () => {
   let service: AsignacionesService;
@@ -13,6 +16,10 @@ describe("AsignacionesService transactions", () => {
   let asignacionesRepository: jest.Mocked<
     Pick<Repository<AsignacionCama>, "create" | "find" | "findOne" | "save">
   >;
+  let listaEsperaRepository: jest.Mocked<
+    Pick<Repository<EntradaListaEspera>, "findOne" | "save">
+  >;
+  let aspirantesRepository: jest.Mocked<Pick<Repository<Aspirante>, "findOne">>;
   let dataSource: DataSource;
   let auditoriaService: jest.Mocked<Pick<AuditoriaService, "registrar">>;
 
@@ -33,10 +40,18 @@ describe("AsignacionesService transactions", () => {
       findOne: jest.fn(),
       save: jest.fn(),
     };
+    listaEsperaRepository = {
+      findOne: jest.fn().mockResolvedValue(null),
+      save: jest.fn(),
+    };
+    aspirantesRepository = { findOne: jest.fn().mockResolvedValue(null) };
     const manager = {
-      getRepository: jest.fn((entity: unknown) =>
-        entity === Cama ? camasRepository : asignacionesRepository,
-      ),
+      getRepository: jest.fn((entity: unknown) => {
+        if (entity === Cama) return camasRepository;
+        if (entity === EntradaListaEspera) return listaEsperaRepository;
+        if (entity === Aspirante) return aspirantesRepository;
+        return asignacionesRepository;
+      }),
     } as unknown as EntityManager;
     dataSource = {
       transaction: jest.fn(
@@ -107,6 +122,51 @@ describe("AsignacionesService transactions", () => {
         recursoId: assignment.id,
       }),
     );
+  });
+
+  it("marks the matching waitlist entry as assigned in the same transaction", async () => {
+    const cama = { id: dto.camaId, estado: EstadoCama.DISPONIBLE } as Cama;
+    const assignment = {
+      id: "assignment-1",
+      estudianteId: dto.estudianteId,
+      camaId: dto.camaId,
+      fechaAsignacion: new Date(dto.fechaAsignacion!),
+      fechaFinalizacion: null,
+    } as AsignacionCama;
+    const entry = {
+      id: "entry-1",
+      aspiranteId: dto.estudianteId,
+      estado: EstadoListaEspera.PENDIENTE,
+    } as EntradaListaEspera;
+    camasRepository.findOne.mockResolvedValue(cama);
+    asignacionesRepository.findOne.mockResolvedValue(null);
+    asignacionesRepository.create.mockReturnValue(assignment);
+    asignacionesRepository.save.mockResolvedValue(assignment);
+    camasRepository.save.mockResolvedValue(cama);
+    listaEsperaRepository.findOne.mockResolvedValue(entry);
+    listaEsperaRepository.save.mockResolvedValue({
+      ...entry,
+      estado: EstadoListaEspera.ASIGNADO,
+    });
+
+    await service.create(dto, "user-1");
+
+    expect(listaEsperaRepository.save).toHaveBeenCalledWith(
+      expect.objectContaining({ estado: EstadoListaEspera.ASIGNADO }),
+    );
+  });
+
+  it("does not assign a bed to an applicant who has been retired", async () => {
+    aspirantesRepository.findOne.mockResolvedValue({
+      id: dto.estudianteId,
+      activo: false,
+    } as Aspirante);
+
+    await expect(service.create(dto, "user-1")).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(asignacionesRepository.save).not.toHaveBeenCalled();
+    expect(camasRepository.findOne).not.toHaveBeenCalled();
   });
 
   it.each([EstadoCama.OCUPADO, EstadoCama.BLOQUEADO])(

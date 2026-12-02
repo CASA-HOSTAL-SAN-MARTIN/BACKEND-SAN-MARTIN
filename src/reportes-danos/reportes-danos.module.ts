@@ -7,10 +7,12 @@ import { ReportesDanosController as TicketsReportesDanosController } from '../ma
 import { ReporteDano } from './entities/reporte-dano.entity';
 import { ReportesDanosController } from './reportes-danos.controller';
 import { ReportesDanosService } from './reportes-danos.service';
+import { AspirantesModule } from '../aspirantes/aspirantes.module';
 
 @Module({
   imports: [
     AuthModule,
+    AspirantesModule,
     MantenimientoModule,
     TypeOrmModule.forFeature([ReporteDano, Habitacion]),
   ],

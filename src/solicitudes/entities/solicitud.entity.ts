@@ -42,6 +42,12 @@ export class Solicitud {
   @Column({ type: 'enum', enum: EstadoSolicitud, default: EstadoSolicitud.PENDIENTE })
   estado!: EstadoSolicitud;
 
+  @Column({ name: 'motivo_cancelacion', type: 'varchar', length: 500, nullable: true })
+  motivoCancelacion!: string | null;
+
+  @Column({ name: 'fecha_cancelacion', type: 'datetime', precision: 6, nullable: true })
+  fechaCancelacion!: Date | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
 

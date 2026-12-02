@@ -6,12 +6,19 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes } from 'node:crypto';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
 import { AuthService } from '../auth/auth.service';
 import { Rol } from '../auth/entities/rol.entity';
 import { Usuario } from '../auth/entities/usuario.entity';
+import { AuditoriaService } from '../auditoria/auditoria.service';
+import { OperacionAuditoria } from '../auditoria/enums/operacion-auditoria.enum';
+import { AsignacionCama } from '../asignaciones/entities/asignacion-cama.entity';
 import { Role } from '../common/enums/roles.enum';
+import { Aspirante } from '../aspirantes/entities/aspirante.entity';
+import { EntradaListaEspera } from '../lista-espera/entities/entrada-lista-espera.entity';
+import { EstadoListaEspera } from '../lista-espera/enums/estado-lista-espera.enum';
 import { CreateSolicitudDto } from './dto/create-solicitud.dto';
+import { RetireApplicantDto } from './dto/retire-applicant.dto';
 import { UpdateSolicitudEstadoDto } from './dto/update-solicitud-estado.dto';
 import { ConsultaEstadoSolicitudDto } from './dto/consulta-estado-solicitud.dto';
 import { Solicitud } from './entities/solicitud.entity';
@@ -24,6 +31,7 @@ export class SolicitudesService {
     private readonly solicitudesRepository: Repository<Solicitud>,
     private readonly dataSource: DataSource,
     private readonly authService: AuthService,
+    private readonly auditoriaService: AuditoriaService,
   ) {}
 
   async create(
@@ -136,5 +144,160 @@ export class SolicitudesService {
       return { ...updated, accountSetupEmailSent };
     }
     return updated;
+  }
+
+  async retireSolicitud(
+    id: string,
+    { motivo }: RetireApplicantDto,
+    usuarioAdminId: string,
+  ): Promise<Solicitud> {
+    return this.dataSource.transaction(async (manager) => {
+      const solicitud = await manager.getRepository(Solicitud).findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!solicitud) {
+        throw new NotFoundException(`No existe una solicitud con el identificador ${id}`);
+      }
+
+      const usuario = await manager.getRepository(Usuario).findOne({
+        where: { solicitud: { id } },
+      });
+      const aspirante = usuario
+        ? await manager.getRepository(Aspirante).findOne({
+          where: { usuarioId: usuario.id },
+        })
+        : null;
+
+      await this.retireRelatedRecords(manager, {
+        solicitud,
+        aspirante,
+        usuario,
+        motivo,
+        usuarioAdminId,
+      });
+      return solicitud;
+    });
+  }
+
+  async retireAspirante(
+    id: string,
+    { motivo }: RetireApplicantDto,
+    usuarioAdminId: string,
+  ): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const aspirante = await manager.getRepository(Aspirante).findOne({
+        where: { id },
+      });
+      if (!aspirante) {
+        throw new NotFoundException(`No existe un aspirante con el identificador ${id}`);
+      }
+
+      const usuario = aspirante.usuarioId
+        ? await manager.getRepository(Usuario).findOne({
+          where: { id: aspirante.usuarioId },
+          relations: { solicitud: true },
+        })
+        : null;
+      const solicitud = usuario?.solicitud
+        ? await manager.getRepository(Solicitud).findOne({
+          where: { id: usuario.solicitud.id },
+          lock: { mode: 'pessimistic_write' },
+        })
+        : null;
+
+      await this.retireRelatedRecords(manager, {
+        solicitud,
+        aspirante,
+        usuario,
+        motivo,
+        usuarioAdminId,
+      });
+    });
+  }
+
+  private async retireRelatedRecords(
+    manager: EntityManager,
+    records: {
+      solicitud: Solicitud | null;
+      aspirante: Aspirante | null;
+      usuario: Usuario | null;
+      motivo: string;
+      usuarioAdminId: string;
+    },
+  ): Promise<void> {
+    const { solicitud, aspirante, usuario, motivo, usuarioAdminId } = records;
+    if (!solicitud && !aspirante) {
+      throw new NotFoundException('No encontramos una solicitud o ficha de aspirante vinculada.');
+    }
+    if (solicitud?.estado === EstadoSolicitud.CANCELADA || solicitud?.estado === EstadoSolicitud.RECHAZADA) {
+      throw new ConflictException('Esta solicitud ya está cerrada y no se puede dar de baja nuevamente.');
+    }
+    if (aspirante && !aspirante.activo) {
+      throw new ConflictException('Este aspirante ya fue dado de baja.');
+    }
+
+    if (aspirante) {
+      const aspiranteRepository = manager.getRepository(Aspirante);
+      const lockedAspirante = await aspiranteRepository.findOne({
+        where: { id: aspirante.id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!lockedAspirante) {
+        throw new NotFoundException(`No existe un aspirante con el identificador ${aspirante.id}`);
+      }
+      if (!lockedAspirante.activo) {
+        throw new ConflictException('Este aspirante ya fue dado de baja.');
+      }
+
+      const asignacionActiva = await manager.getRepository(AsignacionCama).findOne({
+        where: { estudianteId: lockedAspirante.id, fechaFinalizacion: IsNull() },
+      });
+      if (asignacionActiva) {
+        throw new ConflictException(
+          'No se puede dar de baja a un aspirante con habitación asignada. Registra primero su salida.',
+        );
+      }
+
+      const entradaLista = await manager.getRepository(EntradaListaEspera).findOne({
+        where: { aspiranteId: lockedAspirante.id },
+      });
+      if (entradaLista) {
+        entradaLista.estado = EstadoListaEspera.RETIRADO;
+        await manager.getRepository(EntradaListaEspera).save(entradaLista);
+      }
+
+      lockedAspirante.activo = false;
+      lockedAspirante.motivoBaja = motivo;
+      lockedAspirante.fechaBaja = new Date();
+      await aspiranteRepository.save(lockedAspirante);
+      await this.auditoriaService.registrar(manager, {
+        usuarioId: usuarioAdminId,
+        operacion: OperacionAuditoria.BAJA,
+        recurso: 'ASPIRANTE',
+        recursoId: lockedAspirante.id,
+      });
+    }
+
+    if (usuario) {
+      usuario.activo = false;
+      usuario.tokenVersion += 1;
+      usuario.passwordSetupTokenHash = null;
+      usuario.passwordSetupTokenExpiresAt = null;
+      await manager.getRepository(Usuario).save(usuario);
+    }
+
+    if (solicitud) {
+      solicitud.estado = EstadoSolicitud.CANCELADA;
+      solicitud.motivoCancelacion = motivo;
+      solicitud.fechaCancelacion = new Date();
+      await manager.getRepository(Solicitud).save(solicitud);
+      await this.auditoriaService.registrar(manager, {
+        usuarioId: usuarioAdminId,
+        operacion: OperacionAuditoria.BAJA,
+        recurso: 'SOLICITUD',
+        recursoId: solicitud.id,
+      });
+    }
   }
 }

@@ -20,6 +20,7 @@ export class AspirantesService {
 
   async findAll(): Promise<AspiranteResponseDto[]> {
     const aspirantes = await this.aspirantesRepository.find({
+      where: { activo: true },
       order: { nombreCompleto: 'ASC' },
     });
     return aspirantes.map((aspirante) => this.toResponse(aspirante));
@@ -36,7 +37,9 @@ export class AspirantesService {
   }
 
   private async findEntity(id: string): Promise<Aspirante> {
-    const aspirante = await this.aspirantesRepository.findOne({ where: { id } });
+    const aspirante = await this.aspirantesRepository.findOne({
+      where: { id, activo: true },
+    });
 
     if (!aspirante) {
       throw new NotFoundException(`No existe un aspirante con el identificador ${id}`);

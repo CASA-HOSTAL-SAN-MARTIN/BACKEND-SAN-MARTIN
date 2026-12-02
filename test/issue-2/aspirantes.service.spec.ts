@@ -71,6 +71,7 @@ describe('AspirantesService', () => {
       { id: aspirante.id, nombreCompleto: aspirante.nombreCompleto, esMenorDeEdad: true },
     ]);
     expect(repository.find).toHaveBeenCalledWith({
+      where: { activo: true },
       order: { nombreCompleto: 'ASC' },
     });
   });
@@ -84,7 +85,16 @@ describe('AspirantesService', () => {
       nombreCompleto: aspirante.nombreCompleto,
     });
     expect(repository.findOne).toHaveBeenCalledWith({
-      where: { id: aspirante.id },
+      where: { id: aspirante.id, activo: true },
+    });
+  });
+
+  it('preserves a missing average from a legacy aspirante', async () => {
+    const aspirante = createAspirante({ promedio: null });
+    repository.findOne.mockResolvedValue(aspirante);
+
+    await expect(service.findOne(aspirante.id)).resolves.toMatchObject({
+      promedio: null,
     });
   });
 
