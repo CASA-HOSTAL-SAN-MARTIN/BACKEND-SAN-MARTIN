@@ -14,13 +14,13 @@ export class AspirantesService {
   ) {}
 
   async create(dto: CreateAspiranteDto): Promise<AspiranteResponseDto> {
-    const aspirante = this.aspirantesRepository.create(dto);
+    const aspirante = this.aspirantesRepository.create({ ...dto, activo: true });
     return this.toResponse(await this.aspirantesRepository.save(aspirante));
   }
 
-  async findAll(): Promise<AspiranteResponseDto[]> {
+  async findAll(includeRetired = false): Promise<AspiranteResponseDto[]> {
     const aspirantes = await this.aspirantesRepository.find({
-      where: { activo: true },
+      where: includeRetired ? undefined : { activo: true },
       order: { nombreCompleto: 'ASC' },
     });
     return aspirantes.map((aspirante) => this.toResponse(aspirante));
@@ -57,6 +57,7 @@ export class AspirantesService {
       promedio: aspirante.promedio,
       edad: aspirante.edad,
       esMenorDeEdad: aspirante.edad < 18,
+      activo: aspirante.activo,
     };
   }
 }

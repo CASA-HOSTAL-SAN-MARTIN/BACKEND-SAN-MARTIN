@@ -60,7 +60,7 @@ export class CreateElementoInventarioDto {
   @MaxLength(500)
   observaciones?: string;
 
-  @ApiPropertyOptional({ description: 'Observación del elemento (contrato CheckInPage)' })
+  @ApiPropertyOptional({ description: 'Observación del elemento (contrato CheckInPage)', example: 'Elemento en buen estado.' })
   @IsOptional()
   @TrimString()
   @IsString()

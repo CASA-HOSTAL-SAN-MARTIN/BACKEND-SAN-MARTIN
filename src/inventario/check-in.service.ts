@@ -1,6 +1,13 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { Aspirante } from '../aspirantes/entities/aspirante.entity';
 import { CreateCheckInDto } from './dto/create-check-in.dto';
 import { CreateEvidenciasDto } from './dto/create-evidencias.dto';
 import { CheckIn } from './entities/check-in.entity';
@@ -10,7 +17,9 @@ import { EvidenciaStorageService } from './evidencia-storage.service';
 import { UploadedEvidenceFile } from './interfaces/uploaded-evidence-file.interface';
 
 @Injectable()
-export class CheckInService {
+export class CheckInService implements OnModuleInit {
+  private readonly logger = new Logger(CheckInService.name);
+
   constructor(
     @InjectRepository(CheckIn)
     private readonly checkInRepository: Repository<CheckIn>,
@@ -18,6 +27,68 @@ export class CheckInService {
     private readonly evidenciaRepository: Repository<EvidenciaCheckIn>,
     private readonly evidenciaStorageService: EvidenciaStorageService,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    await this.ensureEstudianteColumns();
+  }
+
+  private async ensureEstudianteColumns(): Promise<void> {
+    // El proyecto usa synchronize:false y no tiene migraciones; agregamos las columnas de forma idempotente.
+    const repository = this.checkInRepository as unknown as { query?: (sql: string) => Promise<unknown> };
+    if (typeof repository.query !== 'function') return;
+
+    try {
+      const existing = (await repository.query(
+        `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'check_ins'
+           AND COLUMN_NAME IN ('estudiante_nombre', 'estudiante_documento', 'estudiante_programa')`,
+      )) as Array<{ COLUMN_NAME?: string }>;
+      const names = new Set((existing ?? []).map((row) => row.COLUMN_NAME));
+
+      if (!names.has('estudiante_nombre')) {
+        await repository.query('ALTER TABLE check_ins ADD COLUMN estudiante_nombre varchar(200) NULL');
+      }
+      if (!names.has('estudiante_documento')) {
+        await repository.query('ALTER TABLE check_ins ADD COLUMN estudiante_documento varchar(50) NULL');
+      }
+      if (!names.has('estudiante_programa')) {
+        await repository.query('ALTER TABLE check_ins ADD COLUMN estudiante_programa varchar(200) NULL');
+      }
+    } catch (error) {
+      this.logger.warn(`No se pudieron verificar las columnas de estudiante en check_ins: ${String(error)}`);
+    }
+  }
+
+  private async findEstudiante(identifier?: string | null): Promise<Aspirante | null> {
+    const value = identifier?.trim();
+    if (!value) return null;
+
+    try {
+      const manager = this.checkInRepository.manager as unknown as {
+        getRepository?: (entity: typeof Aspirante) => Repository<Aspirante>;
+      };
+      if (!manager || typeof manager.getRepository !== 'function') return null;
+      const repository = manager.getRepository(Aspirante);
+      return (
+        (await repository.findOne({ where: { id: value } })) ??
+        (await repository.findOne({ where: { numDoc: value } }))
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  private async enrichWithEstudiante(checkIn: CheckIn): Promise<CheckIn> {
+    if (checkIn.estudianteNombre && checkIn.estudianteDocumento) return checkIn;
+
+    const estudiante = await this.findEstudiante(checkIn.estudianteId);
+    if (estudiante) {
+      checkIn.estudianteNombre = estudiante.nombreCompleto;
+      checkIn.estudianteDocumento = estudiante.numDoc;
+      checkIn.estudiantePrograma = estudiante.programa;
+    }
+    return checkIn;
+  }
 
   async create(createCheckInDto: CreateCheckInDto): Promise<CheckIn> {
     const habitacionId = createCheckInDto.habitacionId ?? createCheckInDto.habitacion;
@@ -36,8 +107,16 @@ export class CheckInService {
       throw new BadRequestException('Cada elemento del inventario debe indicar nombre y estado');
     }
 
+    const estudiante = await this.findEstudiante(createCheckInDto.estudianteId);
     const checkInData = {
       estudianteId: createCheckInDto.estudianteId,
+      ...(estudiante
+        ? {
+            estudianteNombre: estudiante.nombreCompleto,
+            estudianteDocumento: estudiante.numDoc,
+            estudiantePrograma: estudiante.programa,
+          }
+        : {}),
       habitacionId,
       fechaIngreso: new Date(createCheckInDto.fechaIngreso),
       observaciones: createCheckInDto.observacionesGenerales ?? createCheckInDto.observaciones ?? null,
@@ -57,8 +136,9 @@ export class CheckInService {
       ...(createCheckInDto.creadoPor !== undefined ? { creadoPor: createCheckInDto.creadoPor } : {}),
     };
     const checkIn = this.checkInRepository.create(checkInData);
+    const saved = await this.checkInRepository.save(checkIn);
 
-    return this.toFrontendContract(await this.checkInRepository.save(checkIn));
+    return this.toFrontendContract(await this.enrichWithEstudiante(saved));
   }
 
   async findAll(): Promise<CheckIn[]> {
@@ -70,7 +150,8 @@ export class CheckInService {
         evidencias: { createdAt: 'ASC' },
       },
     });
-    return records.map((record) => this.toFrontendContract(record));
+    const enriched = await Promise.all(records.map((record) => this.enrichWithEstudiante(record)));
+    return enriched.map((record) => this.toFrontendContract(record));
   }
 
   async findOne(id: string): Promise<CheckIn> {
@@ -90,7 +171,7 @@ export class CheckInService {
       throw new NotFoundException(`No existe un registro de check-in con el identificador ${id}`);
     }
 
-    return this.toFrontendContract(checkIn);
+    return this.toFrontendContract(await this.enrichWithEstudiante(checkIn));
   }
 
   async addEvidencias(

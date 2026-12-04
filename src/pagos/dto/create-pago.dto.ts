@@ -15,7 +15,7 @@ import { MetodoPago } from '../enums/metodo-pago.enum';
 export class CreatePagoDto {
   @ApiProperty({
     description: 'Identificador del residente',
-    example: 'b6f2e7fb-1d9a-4d7d-9bc5-1a15e72f21cb',
+    example: '883f61bb-3372-4c4d-bcb4-14257504b9b6',
   })
   @IsString()
   @IsNotEmpty()
@@ -43,6 +43,7 @@ export class CreatePagoDto {
     description: 'Método utilizado para realizar el pago',
     enum: MetodoPago,
     default: MetodoPago.TRANSFERENCIA,
+    example: MetodoPago.TRANSFERENCIA,
     required: false,
   })
   @IsOptional()

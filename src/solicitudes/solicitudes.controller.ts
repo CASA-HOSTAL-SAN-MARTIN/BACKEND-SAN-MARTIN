@@ -1,7 +1,10 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Post,
@@ -105,5 +108,18 @@ export class SolicitudesController {
     @Req() request: AuthenticatedRequest,
   ): Promise<Solicitud> {
     return this.solicitudesService.retireSolicitud(id, dto, request.user.id);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN_SISTEMA)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Eliminar permanentemente una solicitud aprobada o archivada' })
+  deletePermanently(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<void> {
+    return this.solicitudesService.permanentlyDeleteSolicitud(id, request.user.id);
   }
 }

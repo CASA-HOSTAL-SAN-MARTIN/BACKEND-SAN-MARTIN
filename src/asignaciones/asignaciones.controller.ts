@@ -17,6 +17,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { CreateAsignacionCamaDto } from "./dto/create-asignacion-cama.dto";
+import { AsignacionActivaEstudianteDto } from "./dto/asignacion-activa-estudiante.dto";
 import { AsignacionCama } from "./entities/asignacion-cama.entity";
 import { AsignacionesService } from "./asignaciones.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -64,6 +65,22 @@ export class AsignacionesController {
   @ApiOkResponse({ type: AsignacionCama, isArray: true })
   findAllHistory(): Promise<AsignacionCama[]> {
     return this.asignacionesService.findAllHistory();
+  }
+
+  @Get("asignaciones/estudiante/:estudianteId/activa")
+  @ApiOperation({
+    summary:
+      "Consultar la asignación de cama activa de un estudiante por UUID o documento",
+  })
+  @ApiOkResponse({ type: AsignacionActivaEstudianteDto })
+  @ApiNotFoundResponse({
+    description: "El estudiante no existe o no tiene una asignación activa",
+  })
+  @ApiConflictResponse({ description: "El estudiante está dado de baja" })
+  findActiveByStudent(
+    @Param("estudianteId") estudianteId: string,
+  ): Promise<AsignacionActivaEstudianteDto> {
+    return this.asignacionesService.findActiveByStudent(estudianteId);
   }
 
   @Get("asignaciones/:id")

@@ -46,6 +46,12 @@ export class CreateEvidenciasDto {
   @ApiPropertyOptional({
     description: 'Lista de evidencias fotográficas externas por URL',
     type: [CreateEvidenciaItemDto],
+    example: [
+      {
+        url: 'https://storage.example.com/bucket/check-in/foto-cama.jpg',
+        descripcion: 'Vista general de la cama y escritorio',
+      },
+    ],
   })
   @IsOptional()
   @IsArray()

@@ -25,6 +25,7 @@ describe('AspirantesService', () => {
   ): Aspirante =>
     Object.assign(new Aspirante(), {
       id: 'b6f2e7fb-1d9a-4d7d-9bc5-1a15e72f21cb',
+      activo: true,
       ...dto,
       ...overrides,
     });
@@ -48,8 +49,9 @@ describe('AspirantesService', () => {
       id: aspirante.id,
       ...dto,
       esMenorDeEdad: true,
+      activo: true,
     });
-    expect(repository.create).toHaveBeenCalledWith(dto);
+    expect(repository.create).toHaveBeenCalledWith({ ...dto, activo: true });
     expect(repository.findOne).not.toHaveBeenCalled();
   });
 
@@ -72,6 +74,16 @@ describe('AspirantesService', () => {
     ]);
     expect(repository.find).toHaveBeenCalledWith({
       where: { activo: true },
+      order: { nombreCompleto: 'ASC' },
+    });
+  });
+
+  it('includes inactive aspirantes only when requested', async () => {
+    repository.find.mockResolvedValue([]);
+
+    await expect(service.findAll(true)).resolves.toEqual([]);
+    expect(repository.find).toHaveBeenCalledWith({
+      where: undefined,
       order: { nombreCompleto: 'ASC' },
     });
   });

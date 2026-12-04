@@ -24,6 +24,18 @@ export class CheckIn {
   @Column({ name: 'estudiante_id', type: 'varchar', length: 36 })
   estudianteId!: string;
 
+  @ApiPropertyOptional({ example: 'Laura Gómez', nullable: true })
+  @Column({ name: 'estudiante_nombre', type: 'varchar', length: 200, nullable: true })
+  estudianteNombre?: string | null;
+
+  @ApiPropertyOptional({ example: '1023456789', nullable: true })
+  @Column({ name: 'estudiante_documento', type: 'varchar', length: 50, nullable: true })
+  estudianteDocumento?: string | null;
+
+  @ApiPropertyOptional({ example: 'Ingeniería de Sistemas', nullable: true })
+  @Column({ name: 'estudiante_programa', type: 'varchar', length: 200, nullable: true })
+  estudiantePrograma?: string | null;
+
   @ApiProperty({ example: 'hab-101' })
   @Column({ name: 'habitacion_id', type: 'varchar', length: 36 })
   habitacionId!: string;

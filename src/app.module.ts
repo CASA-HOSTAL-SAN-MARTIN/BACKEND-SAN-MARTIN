@@ -23,6 +23,7 @@ import { ListaEsperaModule } from './lista-espera/lista-espera.module';
 import { AsignacionesModule } from './asignaciones/asignaciones.module';
 import { CamasModule } from './camas/camas.module';
 import { InformesModule } from './informes/informes.module';
+import { EstadosCuentaModule } from './estados-cuenta/estados-cuenta.module';
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { InformesModule } from './informes/informes.module';
     CamasModule,
     BecasModule,
     InformesModule,
+    EstadosCuentaModule,
     AuditoriaModule,
     CommonModule,
     AppHealthModule,

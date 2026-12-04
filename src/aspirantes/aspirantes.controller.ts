@@ -1,11 +1,16 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
+  ParseBoolPipe,
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -53,8 +58,10 @@ export class AspirantesController {
   @Get()
   @ApiOperation({ summary: 'Consultar las fichas de aspirantes' })
   @ApiOkResponse({ type: AspiranteResponseDto, isArray: true })
-  findAll(): Promise<AspiranteResponseDto[]> {
-    return this.aspirantesService.findAll();
+  findAll(
+    @Query('incluirBaja', new ParseBoolPipe({ optional: true })) incluirBaja?: boolean,
+  ): Promise<AspiranteResponseDto[]> {
+    return this.aspirantesService.findAll(incluirBaja ?? false);
   }
 
   @Get(':id')
@@ -85,5 +92,16 @@ export class AspirantesController {
     @Req() request: AuthenticatedRequest,
   ): Promise<void> {
     return this.solicitudesService.retireAspirante(id, dto, request.user.id);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Roles(Role.ADMIN_SISTEMA)
+  @ApiOperation({ summary: 'Eliminar permanentemente una ficha inactiva sin historial asociado' })
+  deletePermanently(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<void> {
+    return this.solicitudesService.permanentlyDeleteAspirante(id, request.user.id);
   }
 }

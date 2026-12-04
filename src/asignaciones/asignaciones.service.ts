@@ -6,6 +6,7 @@ import {
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, IsNull, Repository } from "typeorm";
 import { CreateAsignacionCamaDto } from "./dto/create-asignacion-cama.dto";
+import { AsignacionActivaEstudianteDto } from "./dto/asignacion-activa-estudiante.dto";
 import { AsignacionCama } from "./entities/asignacion-cama.entity";
 import { Cama } from "../camas/entities/cama.entity";
 import { EstadoCama } from "../camas/enums/estado-cama.enum";
@@ -113,6 +114,83 @@ export class AsignacionesService {
 
       throw error;
     }
+  }
+
+  async findActiveByStudent(
+    estudianteId: string,
+  ): Promise<AsignacionActivaEstudianteDto> {
+    const aspirantesRepository = this.dataSource.getRepository(Aspirante);
+    const camasRepository = this.dataSource.getRepository(Cama);
+
+    const estudiante =
+      (await aspirantesRepository.findOne({ where: { id: estudianteId } })) ??
+      (await aspirantesRepository.findOne({
+        where: { numDoc: estudianteId },
+      }));
+
+    if (!estudiante) {
+      throw new NotFoundException(
+        `No existe un estudiante con el identificador ${estudianteId}`,
+      );
+    }
+
+    if (!estudiante.activo) {
+      throw new ConflictException(
+        `El estudiante ${estudiante.nombreCompleto} está dado de baja y no puede registrar un check-in`,
+      );
+    }
+
+    const asignacion = await this.asignacionesRepository.findOne({
+      where: {
+        estudianteId: estudiante.id,
+        fechaFinalizacion: IsNull(),
+      },
+    });
+
+    if (!asignacion) {
+      throw new NotFoundException(
+        `El estudiante ${estudiante.nombreCompleto} no tiene una cama asignada actualmente`,
+      );
+    }
+
+    const cama = await camasRepository.findOne({
+      where: { id: asignacion.camaId },
+      relations: { habitacion: true },
+    });
+
+    if (!cama) {
+      throw new NotFoundException(
+        `La cama asignada al estudiante ${estudiante.nombreCompleto} ya no existe`,
+      );
+    }
+
+    const camasHabitacion = await camasRepository.find({
+      where: { habitacion: { id: cama.habitacion.id } },
+      order: { id: "ASC" },
+    });
+    const numeroCama =
+      camasHabitacion.findIndex((item) => item.id === cama.id) + 1;
+
+    return {
+      estudiante: {
+        id: estudiante.id,
+        nombreCompleto: estudiante.nombreCompleto,
+        numDoc: estudiante.numDoc,
+        programa: estudiante.programa,
+      },
+      asignacion: {
+        id: asignacion.id,
+        fechaAsignacion: asignacion.fechaAsignacion,
+      },
+      cama: {
+        id: cama.id,
+        numero: numeroCama,
+        habitacion: {
+          id: cama.habitacion.id,
+          numero: cama.habitacion.numero,
+        },
+      },
+    };
   }
 
   async findOne(id: string): Promise<AsignacionCama> {

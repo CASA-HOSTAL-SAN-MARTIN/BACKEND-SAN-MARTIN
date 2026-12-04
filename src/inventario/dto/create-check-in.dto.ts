@@ -43,7 +43,7 @@ export class CreateCheckInDto {
   @MaxLength(36)
   habitacion?: string;
 
-  @ApiPropertyOptional({ description: 'Identificador opcional de cama' })
+  @ApiPropertyOptional({ description: 'Identificador opcional de cama', example: 'cama-01' })
   @IsOptional()
   @TrimString()
   @IsString()
@@ -67,20 +67,20 @@ export class CreateCheckInDto {
   @MaxLength(500)
   observaciones?: string;
 
-  @ApiPropertyOptional({ description: 'Observaciones generales (contrato CheckInPage)' })
+  @ApiPropertyOptional({ description: 'Observaciones generales (contrato CheckInPage)', example: 'Sin novedades al momento del ingreso.' })
   @IsOptional()
   @TrimString()
   @IsString()
   @MaxLength(500)
   observacionesGenerales?: string;
 
-  @ApiPropertyOptional({ description: 'Firma registrada por CheckInPage' })
+  @ApiPropertyOptional({ description: 'Firma registrada por CheckInPage', example: 'firma-jonier.png' })
   @IsOptional()
   @IsString()
   @MaxLength(2000000)
   firma?: string;
 
-  @ApiPropertyOptional({ description: 'Responsable del registro' })
+  @ApiPropertyOptional({ description: 'Responsable del registro', example: 'admin' })
   @IsOptional()
   @TrimString()
   @IsString()
@@ -91,6 +91,16 @@ export class CreateCheckInDto {
     description: 'Listado de elementos de la habitación con su estado inicial',
     type: [CreateElementoInventarioDto],
     minItems: 1,
+    example: [
+      {
+        ambiente: 'Habitación',
+        elemento: 'Cama',
+        nombre: 'Cama sencilla',
+        estado: 'bueno',
+        cantidad: 1,
+        observaciones: 'Colchón limpio, sin manchas ni rasgaduras',
+      },
+    ],
   })
   @IsOptional()
   @IsArray()
@@ -103,6 +113,16 @@ export class CreateCheckInDto {
     description: 'Inventario inicial (contrato CheckInPage)',
     type: [CreateElementoInventarioDto],
     minItems: 1,
+    example: [
+      {
+        ambiente: 'Habitación',
+        elemento: 'Escritorio',
+        nombre: 'Escritorio de estudio',
+        estado: 'bueno',
+        cantidad: 1,
+        observaciones: 'Sin rayones visibles',
+      },
+    ],
   })
   @IsOptional()
   @IsArray()

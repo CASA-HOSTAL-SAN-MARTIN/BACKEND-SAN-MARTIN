@@ -4,6 +4,7 @@ import { AuthService } from '../../src/auth/auth.service';
 import { Rol } from '../../src/auth/entities/rol.entity';
 import { Usuario } from '../../src/auth/entities/usuario.entity';
 import { Role } from '../../src/common/enums/roles.enum';
+import { Aspirante } from '../../src/aspirantes/entities/aspirante.entity';
 import { AuditoriaService } from '../../src/auditoria/auditoria.service';
 import { CreateSolicitudDto } from '../../src/solicitudes/dto/create-solicitud.dto';
 import { UpdateSolicitudEstadoDto } from '../../src/solicitudes/dto/update-solicitud-estado.dto';
@@ -154,5 +155,115 @@ describe('SolicitudesService', () => {
     repository.findOne.mockResolvedValue({ id: 'request-1', estado: EstadoSolicitud.PENDIENTE } as Solicitud);
     const update: UpdateSolicitudEstadoDto = { estado: EstadoSolicitud.APROBADA };
     await expect(service.updateStatus('request-1', update)).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it.each([
+    EstadoSolicitud.APROBADA,
+    EstadoSolicitud.RECHAZADA,
+    EstadoSolicitud.CANCELADA,
+  ])('permanently deletes a terminal request (%s)', async (estado) => {
+    const request = { id: 'request-1', estado } as Solicitud;
+    const requestRepository = { findOne: jest.fn().mockResolvedValue(request) };
+    const userRepository = { findOne: jest.fn().mockResolvedValue(null) };
+    const applicantRepository = { findOne: jest.fn().mockResolvedValue(null) };
+    const manager = {
+      getRepository: (entity: unknown) => {
+        if (entity === Solicitud) return requestRepository;
+        if (entity === Usuario) return userRepository;
+        return applicantRepository;
+      },
+      query: jest.fn().mockResolvedValue([]),
+    };
+    const dataSource = {
+      transaction: (operation: (value: typeof manager) => unknown) => operation(manager),
+    };
+    const deleteService = new SolicitudesService(
+      repository as unknown as Repository<Solicitud>,
+      dataSource as unknown as DataSource,
+      authService as unknown as AuthService,
+      auditoriaService as unknown as AuditoriaService,
+    );
+
+    await expect(deleteService.permanentlyDeleteSolicitud('request-1', 'admin-1')).resolves.toBeUndefined();
+    expect(manager.query).toHaveBeenCalledWith('DELETE FROM solicitudes WHERE id = ?', ['request-1']);
+    expect(auditoriaService.registrar).toHaveBeenCalledWith(manager, expect.objectContaining({
+      usuarioId: 'admin-1',
+      recurso: 'SOLICITUD',
+      recursoId: 'request-1',
+    }));
+  });
+
+  it('refuses permanent deletion while the linked aspirant is active', async () => {
+    const request = { id: 'request-1', estado: EstadoSolicitud.APROBADA } as Solicitud;
+    const applicant = { id: 'applicant-1', activo: true } as Aspirante;
+    const requestRepository = { findOne: jest.fn().mockResolvedValue(request) };
+    const userRepository = {
+      findOne: jest.fn().mockResolvedValue({
+        id: 'user-1',
+        roles: [{ nombre: Role.ASPIRANTE_RESIDENTE }],
+      }),
+    };
+    const applicantRepository = { findOne: jest.fn().mockResolvedValue(applicant) };
+    const manager = {
+      getRepository: (entity: unknown) => {
+        if (entity === Solicitud) return requestRepository;
+        if (entity === Usuario) return userRepository;
+        return applicantRepository;
+      },
+      query: jest.fn(),
+    };
+    const dataSource = {
+      transaction: (operation: (value: typeof manager) => unknown) => operation(manager),
+    };
+    const deleteService = new SolicitudesService(
+      repository as unknown as Repository<Solicitud>,
+      dataSource as unknown as DataSource,
+      authService as unknown as AuthService,
+      auditoriaService as unknown as AuditoriaService,
+    );
+
+    await expect(deleteService.permanentlyDeleteSolicitud('request-1', 'admin-1'))
+      .rejects.toBeInstanceOf(ConflictException);
+    expect(manager.query).not.toHaveBeenCalled();
+  });
+
+  it('refuses permanent deletion when the aspirant has assignment history', async () => {
+    const request = { id: 'request-1', estado: EstadoSolicitud.CANCELADA } as Solicitud;
+    const applicant = {
+      id: 'applicant-1',
+      activo: false,
+      numDoc: 'CC-123456789',
+    } as Aspirante;
+    const requestRepository = { findOne: jest.fn().mockResolvedValue(request) };
+    const userRepository = {
+      findOne: jest.fn().mockResolvedValue({
+        id: 'user-1',
+        roles: [{ nombre: Role.ASPIRANTE_RESIDENTE }],
+      }),
+    };
+    const applicantRepository = { findOne: jest.fn().mockResolvedValue(applicant) };
+    const manager = {
+      getRepository: (entity: unknown) => {
+        if (entity === Solicitud) return requestRepository;
+        if (entity === Usuario) return userRepository;
+        return applicantRepository;
+      },
+      query: jest.fn().mockImplementation(async (query: string) =>
+        query.includes('asignaciones_cama') ? [{ id: 'assignment-1' }] : [],
+      ),
+    };
+    const dataSource = {
+      transaction: (operation: (value: typeof manager) => unknown) => operation(manager),
+    };
+    const deleteService = new SolicitudesService(
+      repository as unknown as Repository<Solicitud>,
+      dataSource as unknown as DataSource,
+      authService as unknown as AuthService,
+      auditoriaService as unknown as AuditoriaService,
+    );
+
+    await expect(deleteService.permanentlyDeleteSolicitud('request-1', 'admin-1'))
+      .rejects.toBeInstanceOf(ConflictException);
+    expect(manager.query).not.toHaveBeenCalledWith('DELETE FROM solicitudes WHERE id = ?', ['request-1']);
   });
 });

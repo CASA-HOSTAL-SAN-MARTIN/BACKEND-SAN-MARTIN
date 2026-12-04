@@ -23,4 +23,7 @@ export class AspiranteResponseDto {
     description: 'Valor calculado como edad < 18; no se almacena en la base de datos.',
   })
   esMenorDeEdad!: boolean;
+
+  @ApiProperty()
+  activo!: boolean;
 }

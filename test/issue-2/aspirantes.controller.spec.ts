@@ -29,6 +29,10 @@ describe('AspirantesController', () => {
     expect(Reflect.getMetadata(METHOD_METADATA, prototype.update)).toBe(
       RequestMethod.PUT,
     );
+    expect(Reflect.getMetadata(PATH_METADATA, prototype.deletePermanently)).toBe(':id');
+    expect(Reflect.getMetadata(METHOD_METADATA, prototype.deletePermanently)).toBe(
+      RequestMethod.DELETE,
+    );
   });
 
   it('delegates create, read and update operations to the service', async () => {
@@ -40,6 +44,7 @@ describe('AspirantesController', () => {
       promedio: 4.2,
       edad: 17,
       esMenorDeEdad: true,
+      activo: true,
     };
     const service = {
       create: jest.fn().mockResolvedValue(response),
@@ -47,12 +52,15 @@ describe('AspirantesController', () => {
       findOne: jest.fn().mockResolvedValue(response),
       update: jest.fn().mockResolvedValue(response),
     } as unknown as AspirantesService;
-    const controller = new AspirantesController(service);
+    const solicitudesService = {
+      permanentlyDeleteAspirante: jest.fn().mockResolvedValue(undefined),
+    };
+    const controller = new AspirantesController(service, solicitudesService as never);
     const createDto: CreateAspiranteDto = {
       nombreCompleto: response.nombreCompleto,
       numDoc: response.numDoc,
       programa: response.programa,
-      promedio: response.promedio,
+      promedio: 4.2,
       edad: response.edad,
     };
     const updateDto: UpdateAspiranteDto = { ...createDto, edad: 18 };
@@ -63,9 +71,15 @@ describe('AspirantesController', () => {
     await expect(controller.update(response.id, updateDto)).resolves.toEqual(
       response,
     );
+    await expect(controller.deletePermanently(response.id, { user: { id: 'admin-1' } } as never))
+      .resolves.toBeUndefined();
     expect(service.create).toHaveBeenCalledWith(createDto);
-    expect(service.findAll).toHaveBeenCalled();
+    expect(service.findAll).toHaveBeenCalledWith(false);
     expect(service.findOne).toHaveBeenCalledWith(response.id);
     expect(service.update).toHaveBeenCalledWith(response.id, updateDto);
+    expect(solicitudesService.permanentlyDeleteAspirante).toHaveBeenCalledWith(
+      response.id,
+      'admin-1',
+    );
   });
 });

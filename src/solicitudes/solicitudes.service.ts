@@ -216,6 +216,201 @@ export class SolicitudesService {
     });
   }
 
+  async permanentlyDeleteSolicitud(id: string, usuarioAdminId: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const solicitud = await manager.getRepository(Solicitud).findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!solicitud) {
+        throw new NotFoundException(`No existe una solicitud con el identificador ${id}`);
+      }
+      if (![EstadoSolicitud.APROBADA, EstadoSolicitud.RECHAZADA, EstadoSolicitud.CANCELADA].includes(solicitud.estado)) {
+        throw new ConflictException('Solo se pueden eliminar solicitudes aprobadas, rechazadas o canceladas.');
+      }
+
+      const usuario = await manager.getRepository(Usuario).findOne({
+        where: { solicitud: { id } },
+        relations: { roles: true },
+      });
+      const aspirante = usuario
+        ? await manager.getRepository(Aspirante).findOne({
+          where: { usuarioId: usuario.id },
+          lock: { mode: 'pessimistic_write' },
+        })
+        : await manager.getRepository(Aspirante).findOne({
+          where: { numDoc: solicitud.numeroDocumento },
+          lock: { mode: 'pessimistic_write' },
+        });
+      if (!usuario && aspirante?.usuarioId) {
+        throw new ConflictException('No se pudo verificar la cuenta vinculada a la ficha de aspirante.');
+      }
+
+      await this.deleteSolicitudRecords(manager, {
+        solicitud,
+        aspirante,
+        usuario,
+        usuarioAdminId,
+      });
+    });
+  }
+
+  async permanentlyDeleteAspirante(id: string, usuarioAdminId: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const aspirante = await manager.getRepository(Aspirante).findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!aspirante) {
+        throw new NotFoundException(`No existe un aspirante con el identificador ${id}`);
+      }
+      if (aspirante.activo) {
+        throw new ConflictException('Primero debes dar de baja al aspirante antes de eliminar su ficha.');
+      }
+
+      const usuario = aspirante.usuarioId
+        ? await manager.getRepository(Usuario).findOne({
+          where: { id: aspirante.usuarioId },
+          relations: { roles: true, solicitud: true },
+        })
+        : null;
+      if (aspirante.usuarioId && !usuario) {
+        throw new ConflictException('No se pudo verificar la cuenta vinculada al aspirante.');
+      }
+      const solicitud = usuario?.solicitud
+        ? await manager.getRepository(Solicitud).findOne({
+          where: { id: usuario.solicitud.id },
+          lock: { mode: 'pessimistic_write' },
+        })
+        : null;
+
+      if (solicitud && ![
+        EstadoSolicitud.APROBADA,
+        EstadoSolicitud.RECHAZADA,
+        EstadoSolicitud.CANCELADA,
+      ].includes(solicitud.estado)) {
+        throw new ConflictException('La solicitud vinculada aún no está aprobada ni archivada.');
+      }
+
+      await this.deleteSolicitudRecords(manager, {
+        solicitud,
+        aspirante,
+        usuario,
+        usuarioAdminId,
+      });
+    });
+  }
+
+  private async deleteSolicitudRecords(
+    manager: EntityManager,
+    records: {
+      solicitud: Solicitud | null;
+      aspirante: Aspirante | null;
+      usuario: Usuario | null;
+      usuarioAdminId: string;
+    },
+  ): Promise<void> {
+    const { solicitud, aspirante, usuario, usuarioAdminId } = records;
+    if (aspirante?.activo) {
+      throw new ConflictException('Primero debes dar de baja al aspirante antes de eliminar sus datos.');
+    }
+    if (usuario && (
+      usuario.roles.length !== 1 ||
+      usuario.roles[0].nombre !== Role.ASPIRANTE_RESIDENTE
+    )) {
+      throw new ConflictException('No se puede eliminar una cuenta que tiene otros roles asignados.');
+    }
+
+    if (aspirante) {
+      const relatedIds = [aspirante.id, usuario?.id ?? aspirante.id];
+      const linkedRecords: Array<{ query: string; parameters: unknown[] }> = [
+        {
+          query: 'SELECT 1 FROM asignaciones_cama WHERE estudiante_id IN (?, ?) LIMIT 1',
+          parameters: relatedIds,
+        },
+        {
+          query: 'SELECT 1 FROM contratos WHERE residente_id IN (?, ?) LIMIT 1',
+          parameters: relatedIds,
+        },
+        {
+          query: 'SELECT 1 FROM pagos WHERE residente_id IN (?, ?) LIMIT 1',
+          parameters: relatedIds,
+        },
+        {
+          query: 'SELECT 1 FROM becas WHERE estudiante_id IN (?, ?) OR residente_id IN (?, ?) OR numero_documento = ? LIMIT 1',
+          parameters: [...relatedIds, ...relatedIds, aspirante.numDoc],
+        },
+        {
+          query: 'SELECT 1 FROM check_ins WHERE estudiante_id IN (?, ?) LIMIT 1',
+          parameters: relatedIds,
+        },
+        {
+          query: 'SELECT 1 FROM incidentes_implicados WHERE numero_documento = ? LIMIT 1',
+          parameters: [aspirante.numDoc],
+        },
+      ];
+      for (const linkedRecord of linkedRecords) {
+        const rows: unknown[] = await manager.query(linkedRecord.query, linkedRecord.parameters);
+        if (rows.length) {
+          throw new ConflictException(
+            'No se puede eliminar la ficha porque tiene asignaciones o historial de alojamiento, contratos, pagos, becas o incidentes.',
+          );
+        }
+      }
+    }
+
+    const relatedActorId = aspirante?.id ?? usuario?.id;
+    if (relatedActorId) {
+      const actorIds = [usuario?.id ?? relatedActorId, relatedActorId];
+      const userRecords: Array<{ query: string; parameters: unknown[] }> = [
+        {
+          query: 'SELECT 1 FROM incidentes WHERE reportado_por IN (?, ?) LIMIT 1',
+          parameters: actorIds,
+        },
+        {
+          query: 'SELECT 1 FROM tickets_mantenimiento WHERE reportado_por_id IN (?, ?) LIMIT 1',
+          parameters: actorIds,
+        },
+      ];
+      for (const userRecord of userRecords) {
+        const rows: unknown[] = await manager.query(userRecord.query, userRecord.parameters);
+        if (rows.length) {
+          throw new ConflictException(
+            'No se puede eliminar la cuenta porque aparece como responsable en reportes del sistema.',
+          );
+        }
+      }
+    }
+
+    if (!solicitud && !aspirante) {
+      throw new NotFoundException('No encontramos una solicitud o ficha de aspirante vinculada.');
+    }
+
+    if (aspirante) {
+      await this.auditoriaService.registrar(manager, {
+        usuarioId: usuarioAdminId,
+        operacion: OperacionAuditoria.BAJA,
+        recurso: 'ASPIRANTE',
+        recursoId: aspirante.id,
+      });
+      await manager.query('DELETE FROM lista_espera WHERE aspirante_id = ?', [aspirante.id]);
+      await manager.query('DELETE FROM aspirantes WHERE id = ?', [aspirante.id]);
+    }
+    if (usuario) {
+      await manager.query('DELETE FROM usuarios_roles WHERE usuario_id = ?', [usuario.id]);
+      await manager.query('DELETE FROM usuarios WHERE id = ?', [usuario.id]);
+    }
+    if (solicitud) {
+      await this.auditoriaService.registrar(manager, {
+        usuarioId: usuarioAdminId,
+        operacion: OperacionAuditoria.BAJA,
+        recurso: 'SOLICITUD',
+        recursoId: solicitud.id,
+      });
+      await manager.query('DELETE FROM solicitudes WHERE id = ?', [solicitud.id]);
+    }
+  }
+
   private async retireRelatedRecords(
     manager: EntityManager,
     records: {

@@ -14,53 +14,70 @@ import {
 } from 'class-validator';
 
 export class CreateImplicadoIncidenteDto {
-  @ApiProperty()
+  @ApiProperty({ example: 'Jonier Rendón' })
   @IsString()
   @IsNotEmpty()
   @MaxLength(180)
   nombre!: string;
 
-  @ApiProperty()
+  @ApiProperty({ example: 'Jonier', maxLength: 30 })
   @IsString()
   @IsNotEmpty()
   @MaxLength(30)
   numeroDocumento!: string;
 
-  @ApiProperty({ enum: ['residente', 'visitante', 'personal'] })
+  @ApiProperty({ enum: ['residente', 'visitante', 'personal'], example: 'residente' })
   @IsIn(['residente', 'visitante', 'personal'])
   rol!: string;
 }
 
 export class CreateIncidenteDto {
-  @ApiProperty({ enum: ['convivencia', 'dano_bienes', 'ruido', 'visitas', 'agresion', 'otro'] })
+  @ApiProperty({
+    enum: ['convivencia', 'dano_bienes', 'ruido', 'visitas', 'agresion', 'otro'],
+    example: 'convivencia',
+  })
   @IsIn(['convivencia', 'dano_bienes', 'ruido', 'visitas', 'agresion', 'otro'])
   categoria!: string;
 
-  @ApiProperty({ enum: ['leve', 'grave', 'muy_grave'] })
+  @ApiProperty({
+    enum: ['leve', 'grave', 'muy_grave'],
+    example: 'leve',
+  })
   @IsIn(['leve', 'grave', 'muy_grave'])
   gravedad!: string;
 
-  @ApiProperty()
+  @ApiProperty({ example: '2026-12-02' })
   @IsDateString()
   fecha!: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ example: '14:30' })
   @IsOptional()
   @Matches(/^\d{2}:\d{2}(:\d{2})?$/)
   hora?: string;
 
-  @ApiProperty()
+  @ApiProperty({ example: 'Habitación 101', maxLength: 180 })
   @IsString()
   @IsNotEmpty()
   @MaxLength(180)
   lugar!: string;
 
-  @ApiProperty()
+  @ApiProperty({
+    example: 'Discusión entre residentes por el uso del área común.',
+  })
   @IsString()
   @IsNotEmpty()
   descripcion!: string;
 
-  @ApiProperty({ type: [CreateImplicadoIncidenteDto] })
+  @ApiProperty({
+    type: [CreateImplicadoIncidenteDto],
+    example: [
+      {
+        nombre: 'Jonier Rendón',
+        numeroDocumento: 'Jonier',
+        rol: 'residente',
+      },
+    ],
+  })
   @Transform(({ value }) => {
     if (typeof value !== 'string') return value;
     try {
@@ -75,18 +92,26 @@ export class CreateIncidenteDto {
   @Type(() => CreateImplicadoIncidenteDto)
   implicados!: CreateImplicadoIncidenteDto[];
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({
+    example: 'Llamado de atención por escrito.',
+  })
   @IsOptional()
   @IsString()
   sancion?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({
+    example: 'acta-incidente-001.pdf',
+    maxLength: 255,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(255)
   evidenciaNombre?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({
+    example: 'admin',
+    maxLength: 100,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(100)

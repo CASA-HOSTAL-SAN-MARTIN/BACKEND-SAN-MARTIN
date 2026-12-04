@@ -31,6 +31,7 @@ export class UsuariosService {
 
     const usuario = this.usuarios.create({
       correo: dto.correo.trim().toLowerCase(),
+      numeroDocumento: dto.numeroDocumento?.trim() || null,
       passwordHash: await hash(dto.contrasena, 12),
       roles,
     });
@@ -48,7 +49,7 @@ export class UsuariosService {
         ? error.driverError as { code?: string }
         : undefined;
       if (driverError?.code === 'ER_DUP_ENTRY') {
-        throw new ConflictException('Ya existe un usuario con ese correo');
+        throw new ConflictException('Ya existe un usuario con ese correo o documento');
       }
       throw error;
     }

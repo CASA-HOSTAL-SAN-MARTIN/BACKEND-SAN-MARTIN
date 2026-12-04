@@ -23,21 +23,34 @@ export class CreateCheckOutDto {
   @IsDateString()
   fechaSalida!: string;
 
-  @ApiPropertyOptional({ description: 'Observaciones generales de salida' })
+  @ApiPropertyOptional({ description: 'Observaciones generales de salida', example: 'Habitación entregada en buen estado.' })
   @IsOptional()
   @TrimString()
   @IsString()
   @MaxLength(500)
   observaciones?: string;
 
-  @ApiPropertyOptional({ description: 'Firma de salida' })
+  @ApiPropertyOptional({ description: 'Firma de salida', example: 'firma-salida-jonier.png' })
   @IsOptional()
   @TrimString()
   @IsString()
   @MaxLength(120)
   firmaSalida?: string;
 
-  @ApiProperty({ type: [CreateElementoInventarioDto], minItems: 1 })
+  @ApiProperty({
+    type: [CreateElementoInventarioDto],
+    minItems: 1,
+    example: [
+      {
+        ambiente: 'Habitación',
+        elemento: 'Cama',
+        nombre: 'Cama sencilla',
+        estado: 'bueno',
+        cantidad: 1,
+        observaciones: 'Sin novedades al momento de la salida',
+      },
+    ],
+  })
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })

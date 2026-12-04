@@ -11,16 +11,18 @@ import {
 import { MovimientoBeca } from './movimiento-beca.entity';
 
 @Entity('becas')
-@Index(['residenteId'])
 @Index(['numeroDocumento'])
 export class Beca {
   @ApiProperty({ example: '7d7f2d8a-5f77-4a4d-9f4b-4fd8b5ca1122' })
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
+  /**
+   * Alias legacy del contrato anterior. No se persiste: la columna real es
+   * `estudiante_id`, por lo que este campo solo existe para compatibilidad.
+   */
   @ApiPropertyOptional({ example: 'b6f2e7fb-1d9a-4d7d-9bc5-1a15e72f21cb', nullable: true })
-  @Column({ name: 'residente_id', type: 'varchar', length: 36, nullable: true })
-  residenteId!: string | null;
+  residenteId?: string | null;
 
   @ApiProperty({ example: 'Beca de alojamiento' })
   @Column({ name: 'tipo_beca', type: 'varchar', length: 100 })
@@ -39,9 +41,12 @@ export class Beca {
   })
   montoMensual!: number;
 
+  /**
+   * Alias legacy del contrato anterior. No se persiste: la columna real es
+   * `entidad_otorgante`.
+   */
   @ApiPropertyOptional({ example: 'Universidad del Otún', nullable: true })
-  @Column({ name: 'entidad_financiadora', type: 'varchar', length: 150, nullable: true })
-  entidadFinanciadora!: string | null;
+  entidadFinanciadora?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
   @Column({ name: 'estudiante_nombre', type: 'varchar', length: 180, nullable: true })
